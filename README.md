@@ -1,1 +1,57 @@
-# sukli
+# Sukli
+
+A one-minute browser game. You run a sari-sari store: tap bills and coins to hand back the right change before the line runs out of patience. Your cash drawer is limited, so sometimes you have to ask, "Meron ka bang singkwenta?"
+
+Play it at https://sukli.bysnstudio.com
+
+## Run it on your computer
+
+There is nothing to build. Serve the `public` folder and open the address it prints:
+
+```
+npx serve public
+```
+
+## Put changes live
+
+Push to `main`. Cloudflare Workers Builds picks it up and deploys it with `wrangler.toml`.
+
+## What is where
+
+| Path | What it is |
+| --- | --- |
+| `public/game.js` | The whole game: goods, customers, the drawer, asking, scoring, sound |
+| `public/style.css` | The look, light and dark |
+| `public/*.webp` | Bills, coins and candy, drawn by `art/money.py` |
+| `art/` | Scripts that draw the money, the icons and the link preview |
+| `test/` | Checks that play the game in a real browser |
+
+## Change how hard it is
+
+All of these are in `public/game.js`:
+
+- `FLOAT`: what is in the drawer when the store opens
+- `GOODS`: what people buy, and the prices
+- `pockets()`: how often customers have what you ask for
+- `tick()`: how fast patience runs out
+- `RANK`: the titles at the end, and what you need to earn for each
+
+Then run `node test/balance.js`. Four simulated players, from first-timer to expert, play 60 rounds each, and it prints how far they got.
+
+## Checks
+
+```
+node test/rules.js      every rule of the game
+node test/layout.js     seven screen sizes, light and dark
+node test/balance.js    how hard it is
+```
+
+They need Node and Playwright with Chromium (`npm install playwright && npx playwright install chromium`).
+
+To redraw the money, run `python3 art/money.py` (needs numpy, scipy and Pillow). For the icons and link preview, run `node art/share.js`.
+
+## The money is made up on purpose
+
+The bills and coins are original drawings from a pretend store, and each one says "Laro lang". Philippine rules limit copies of peso bills and coins, so keep them clearly fictional: no portraits, seals, signatures or government names.
+
+The font is Hanken Grotesk, under the SIL Open Font License (`public/hanken-license.txt`).

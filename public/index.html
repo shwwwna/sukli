@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Sukli</title>
+    <meta
+      name="description"
+      content="A one-minute sari-sari store game. Hand back the right change before the line runs out of patience."
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f6f8f7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111614" media="(prefers-color-scheme: dark)" />
+    <link rel="canonical" href="https://sukli.bysnstudio.com/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://sukli.bysnstudio.com/" />
+    <meta property="og:title" content="Sukli" />
+    <meta
+      property="og:description"
+      content="A one-minute sari-sari store game. Hand back the right change before the line runs out of patience."
+    />
+    <meta property="og:image" content="https://sukli.bysnstudio.com/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The word Sukli beside a fan of play-money bills and coins" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="icon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="touch-icon.png" />
+    <link rel="preload" href="hanken.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="game.js"></script>
+  </head>
+  <body>
+    <main id="app">
+      <header id="top">
+        <div id="time" role="timer" aria-label="Seconds left">60</div>
+        <div id="gain" aria-hidden="true"></div>
+        <div id="kita" aria-label="Earned so far">₱0</div>
+        <button id="mute" type="button" aria-pressed="false" aria-label="Mute sound">
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.800"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4z" />
+            <path class="on" d="M15.500 9.500q1.800 2.500 0 5M18 7q3.600 5 0 10" />
+            <path class="off" d="M16 9.500l5 5M21 9.500l-5 5" />
+          </svg>
+        </button>
+        <div
+          id="pas"
+          data-mood="0"
+          role="meter"
+          aria-label="Patience of the line"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="100"
+        >
+          <i></i>
+        </div>
+      </header>
+      <section id="cust" aria-label="Customer">
+        <div id="who" aria-hidden="true"></div>
+        <div>
+          <p id="name"></p>
+          <p id="say" role="status" aria-live="polite" lang="fil"></p>
+        </div>
+        <div id="line" aria-hidden="true"></div>
+      </section>
+      <section id="order" aria-label="Order">
+        <div>
+          <p class="lab">Total</p>
+          <p class="num" id="total"></p>
+          <ul id="list" lang="fil"></ul>
+        </div>
+        <div>
+          <p class="lab">Pays with</p>
+          <p class="num" id="paid"></p>
+          <div id="cash" aria-hidden="true"></div>
+        </div>
+      </section>
+      <section id="mat" aria-label="Change you are giving">
+        <p id="hint">Your change goes here</p>
+        <div id="laid"></div>
+        <button id="clr" type="button" aria-label="Clear the change" hidden>
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.800"
+            stroke-linecap="round"
+          >
+            <path d="M5 5l10 10M15 5L5 15" />
+          </svg>
+        </button>
+      </section>
+      <section id="till" aria-label="Cash drawer">
+        <div id="bills"></div>
+        <div id="coins"></div>
+        <div class="act">
+          <button id="askb" class="go alt" type="button">Ask</button>
+          <button id="give" class="go" type="button">Give nothing</button>
+        </div>
+        <div id="ask" role="group" aria-labelledby="askq" hidden>
+          <p id="askq" lang="fil">Meron ka bang…</p>
+          <div id="asks"></div>
+          <div class="act">
+            <button id="askx" class="go alt" type="button">Back</button>
+            <button id="askn" class="go alt low" type="button" lang="fil">Sorry, walang panukli</button>
+          </div>
+        </div>
+      </section>
+      <section id="panel" aria-label="Game menu" tabindex="-1">
+        <div id="body"></div>
+        <button id="start" class="go" type="button">Open the store</button>
+      </section>
+    </main>
+  </body>
+</html>

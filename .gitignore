@@ -1,0 +1,5 @@
+node_modules/
+.wrangler/
+art/fonts/
+__pycache__/
+test/shots/
