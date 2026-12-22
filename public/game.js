@@ -49,7 +49,7 @@ const GROWN = [
     'Lolo Pidong',
     'Kuya Marlon',
   ],
-  KIDS = ['Totoy, 8 years old', 'Nene, 7 years old', 'Bong, 9 years old', 'Ging, 6 years old'];
+  KIDS = ['Totoy', 'Nene', 'Bong', 'Ging'];
 const mouth = (c) =>
   `M-7.500 ${(7.5 - c * 0.25).toFixed(1)}Q0 ${(7.5 + c).toFixed(1)} 7.500 ${(7.5 - c * 0.25).toFixed(1)}`;
 const face = (p, c) =>
@@ -920,7 +920,7 @@ function show(review) {
   if (p == 'end')
     b.innerHTML = `<h2><span lang="fil">${RANK.find((r) => S.kita >= r[0])[1]}</span></h2><div><p class="sum">${peso(S.kita)}</p><p class="lead">${S.daily ? `Daily round ${S.daily}. New customers tomorrow.` : S.top ? 'Earned today. Your best so far.' : `Earned today. Your best is ${peso(best)}.`}</p></div><dl><dt>Customers served</dt><dd>${S.served}</dd><dt>Exact change</dt><dd>${S.exact}</dd><dt>Asks that worked</dt><dd>${S.asked ? S.got + ' of ' + S.asked : 0}</dd><dt>Given away by mistake</dt><dd>${peso(S.gave)}</dd></dl>`;
   if (review)
-    b.innerHTML = `<h2>What you missed</h2><ol id="misses" tabindex="0">${S.misses.map((m) => `<li><p>${m.result}</p><p>${m.name.split(',')[0]} owed ${peso(m.total)} and paid ${peso(m.paid)}</p><p>${m.best}</p><p>${m.math}. ${m.reason}</p></li>`).join('')}</ol>`;
+    b.innerHTML = `<h2>What you missed</h2><ol id="misses" tabindex="0">${S.misses.map((m) => `<li><p>${m.result}</p><p>${m.name} owed ${peso(m.total)} and paid ${peso(m.paid)}</p><p>${m.best}</p><p>${m.math}. ${m.reason}</p></li>`).join('')}</ol>`;
   $('#missb').hidden = p != 'end' || !S.misses.length;
   $('#missb').textContent = review ? 'Results' : `Your misses (${S.misses.length})`;
   const played = today?.day == dayNo();
