@@ -35,7 +35,7 @@ const SIZES = [
           if (document.documentElement.scrollWidth > W || document.documentElement.scrollHeight > H)
             bad.push('page scrolls');
           for (const e of document.querySelectorAll(
-            'button,#top>*,#say,#name,#total,#paid,#cash,#hero,#body,h1,h2,.lead,.how,dl,.n,.stk,#askq',
+            'button,#top>*,#say,#name,#total,#paid,#has,#has span,#why,#why p,#missb,#cash,#hero,#body,h1,h2,.lead,.how,dl,.n,.stk,#askq',
           )) {
             if (e.closest('[inert]') || e.closest('[hidden]')) continue;
             const s = getComputedStyle(e),
@@ -86,7 +86,7 @@ const SIZES = [
           paid: 200,
           cash: [200],
           change: 156,
-          pocket: { 1: 4 },
+          pocket: { 1: 4, 5: 2, 10: 2, 20: 1, 50: 1, 100: 1 },
           small: null,
           say: 'Pabili po.',
         };
@@ -125,6 +125,10 @@ const SIZES = [
       await p.waitForTimeout(1800);
       await p.screenshot({ path: L.OUT + t + '-end.png' });
       const e = await check();
+      await p.click('#missb');
+      await p.waitForTimeout(150);
+      await p.screenshot({ path: L.OUT + t + '-misses.png' });
+      const f = await check();
       console.log(
         t,
         '| start',
@@ -137,8 +141,10 @@ const SIZES = [
         m.join('; ') || 'ok',
         '| end',
         e.join('; ') || 'ok',
+        '| misses',
+        f.join('; ') || 'ok',
       );
-      if ([a, q, d, m, e].some((x) => x.length)) failed = 1;
+      if ([a, q, d, m, e, f].some((x) => x.length)) failed = 1;
       await c.close();
     }),
     // every line anyone says has to fit beside the faces on small phones

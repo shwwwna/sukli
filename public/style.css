@@ -211,6 +211,12 @@ img {
   height: 24px;
   margin-left: -6px;
 }
+.best :is(#bills, #coins) {
+  visibility: hidden;
+}
+.best #line {
+  display: none;
+}
 .pop {
   animation: pop 0.26s cubic-bezier(0.2, 0.8, 0.3, 1.2);
 }
@@ -241,6 +247,29 @@ img {
   line-height: 1.05;
   font-weight: 600;
   letter-spacing: -0.02em;
+}
+#has {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  margin-top: 8px;
+  color: var(--mute);
+  font-size: 15px;
+  line-height: 25px;
+}
+#has span {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--ink);
+  font-weight: 600;
+}
+#has img {
+  height: 25px;
+}
+#has .bill {
+  height: 19px;
 }
 #cash {
   position: relative;
@@ -403,6 +432,32 @@ img {
 }
 .out img {
   opacity: 0.2;
+}
+#bills {
+  grid-area: 1/1;
+}
+#coins {
+  grid-area: 2/1;
+}
+/* after a miss, the reason covers the drawer */
+#why {
+  grid-area: 1/1/3/1;
+  z-index: 1;
+  background: var(--till);
+  display: grid;
+  align-content: center;
+  gap: 10px;
+  font-size: 19px;
+  text-wrap: pretty;
+}
+#why[hidden],
+.go[hidden] {
+  display: none;
+}
+#why p:first-child {
+  font-size: clamp(24px, 7vw, 32px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 .act {
   display: grid;
@@ -567,6 +622,34 @@ img {
   position: absolute;
   bottom: 0;
 }
+#body.miss {
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: stretch;
+  overflow: hidden;
+}
+#misses {
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#misses li {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  line-height: 1.35;
+}
+#misses p {
+  color: var(--mute);
+}
+#misses p:first-child {
+  color: var(--low);
+  font-weight: 600;
+}
+#misses p:nth-child(3) {
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 650;
+}
 .sum {
   font-size: clamp(64px, 21vw, 104px);
   line-height: 1;
@@ -592,6 +675,16 @@ dd {
 }
 
 @media (max-height: 600px) {
+  #has {
+    margin-top: 4px;
+    line-height: 23px;
+  }
+  #has img {
+    height: 23px;
+  }
+  #has .bill {
+    height: 17px;
+  }
   #hero {
     height: 172px;
     margin: 8px 0 14px;
@@ -679,8 +772,21 @@ dd {
   .go {
     justify-self: start;
   }
+  #body.miss > * {
+    grid-column: 1/-1;
+  }
+  #panel {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 5vw;
+  }
+  #body {
+    grid-column: 1/-1;
+  }
   #start {
-    max-width: calc(50% - 2.5vw);
+    grid-area: 2/1;
+  }
+  #missb {
+    grid-area: 2/2;
   }
 }
 @media (orientation: landscape) and (max-height: 440px) {

@@ -267,6 +267,12 @@ const L = require('./lib.js');
           s.best.give.join() == '50,20',
         s,
       );
+      const w = await p.textContent('#why');
+      ok(
+        'and why',
+        w == '₱104 − ₱34 = ₱70Your drawer can’t make ₱66. ₱70 takes 2 pieces. You earn ₱2 extra.',
+        w,
+      );
       const t0 = s.t;
       await p.evaluate(() => document.querySelector('#m100').click());
       await p.waitForTimeout(700);
@@ -367,6 +373,11 @@ const L = require('./lib.js');
       s = await st(p);
       const e = await p.textContent('#body');
       ok('then the results', s.phase == 'end' && !s.ask && /Asks that worked1 of 1/.test(e), e);
+      await p.click('#missb');
+      const l = await p.$$eval('#misses li', (a) => a.map((e) => e.textContent));
+      ok('the results list what you missed', l.length == 1 && /^Time ran out.*Give ₱10/.test(l[0]), l);
+      await p.click('#missb');
+      ok('and back', /Asks that worked/.test(await p.textContent('#body')));
       await p.click('#start');
       await p.waitForTimeout(700);
       s = await st(p);
@@ -382,6 +393,10 @@ const L = require('./lib.js');
         ...FULL,
         50: 0,
       });
+      ok(
+        'you can see what else they have',
+        (await p.getAttribute('#has', 'aria-label')) == 'Also has 1 of ₱50',
+      );
       await A(p, 50);
       s = await st(p);
       ok('asks for singkwenta', s.say == 'Meron ka bang singkwenta?', s);

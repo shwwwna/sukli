@@ -1,6 +1,6 @@
 # Sukli
 
-A one-minute browser game. You run a sari-sari store: tap bills and coins to hand back the right change before the minute is up. Miss a customer and the clock stops to show the best answer. What customers pay goes into your drawer right away, but it is limited, so sometimes you have to ask, "Meron ka bang singkwenta?"
+A one-minute browser game. You run a sari-sari store: tap bills and coins to hand back the right change before the minute is up. You can see what else each customer has, so you know what to ask for. Miss one and the clock stops to show the best answer and why. Your misses are listed again at the end. What customers pay goes into your drawer right away, but it is limited, so sometimes you have to ask, "Meron ka bang singkwenta?"
 
 Play it at https://sukli.bysnstudio.com
 
@@ -32,7 +32,7 @@ All of these are in `public/game.js`:
 
 - `FLOAT`: what is in the drawer when the store opens
 - `order()`: how big the totals are and what customers pay with
-- `pockets()`: how often customers have what you ask for
+- `pockets()`: what else customers have
 - `hard()`: what counts as too easy to ask
 - `LEN`: how many seconds a round lasts
 - `RANK`: the titles at the end, and what you need to earn for each

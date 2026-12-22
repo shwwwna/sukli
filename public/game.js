@@ -91,6 +91,7 @@ const fresh = () => ({
   wait: 0,
   boss: 0,
   show: null,
+  misses: [],
   top: false,
 });
 let S = fresh(),
@@ -220,7 +221,7 @@ function solve(o) {
     if (give) {
       const pay = buoFor(asks.length, change, give.length),
         rank = pay * 1e4 - asks.length * 100 - give.length;
-      if (!top || rank > top.rank) top = { asks, give, cash: at.cash, change, rank };
+      if (!top || rank > top.rank) top = { asks, give, cash: at.cash, pocket: at.pocket, change, pay, rank };
     }
     if (asks.length < 2)
       for (const x of [...ASK, 'small']) {
@@ -237,14 +238,42 @@ const tell = (a) =>
         ? `Ask for ${a.asks.map((x) => (x == 'small' ? 'less' : peso(x))).join(', then ')}, `
         : '') + `${a.asks.length ? 'give' : 'Give'} ${a.change ? peso(a.change) : 'nothing'}`
     : 'Nothing works here';
-/** no easy ones: the change takes at least four pieces, or the drawer can't make it until you ask */
-const hard = (o) => (fewest(o.change, drawer(o.cash)) || { length: 9 }).length > 3;
+/** why that is the best answer: the sum, then the reason. Reads the drawer and the cash as they first were. */
+function why(o, a) {
+  const cash = o.first ? o.first.cash : o.cash,
+    owed = sum(cash) - o.total,
+    direct = fewest(owed, drawer(cash)),
+    n = (l) => (l == 1 ? '1 piece' : l + ' pieces');
+  if (!a)
+    return [
+      `${peso(sum(cash))} − ${peso(o.total)} = ${peso(owed)}`,
+      `Your drawer can’t make ${peso(owed)}, and nothing they have fixes it.`,
+    ];
+  const paid = sum(a.cash),
+    math = `${peso(paid)} − ${peso(o.total)} = ${peso(a.change)}`,
+    bonus = a.pay ? ` You earn ${peso(a.pay)} extra.` : '',
+    now = a.change ? `${peso(a.change)} takes ${n(a.give.length)}.` : 'Now there is no change to give.';
+  if (!a.asks.length) return [math, `Your drawer can make it in ${n(a.give.length)}. No need to ask.`];
+  const back = cash.find((v) => !a.cash.includes(v));
+  return [
+    math,
+    (direct
+      ? `Without asking, ${peso(owed)} takes ${n(direct.length)}. `
+      : `Your drawer can’t make ${peso(owed)}. `) +
+      (back ? `They take back the ${peso(back)}. ` : '') +
+      now +
+      bonus,
+  ];
+}
+/** no easy ones: the change takes at least five pieces, or the drawer can't make it until you ask */
+const hard = (o) => (fewest(o.change, drawer(o.cash)) || { length: 9 }).length > 4;
 /** the next customer: always hard, and always with an answer unless the drawer is nearly bare */
 function deal(p) {
   let o;
   for (let i = 0; i < 80; i++) {
     o = pockets(order(p), p);
-    if ((o.kind || hard(o)) && (makes(o) || solve(o))) break;
+    if ((o.kind || hard(o)) && Object.values(o.pocket).filter(Boolean).length < 6 && (makes(o) || solve(o)))
+      break;
   }
   return o;
 }
@@ -278,7 +307,6 @@ function pockets(o, p) {
   const ways = ASK.filter((x) => can(o, x));
   if (ways.length) {
     hold(pick(ways.slice(0, 2)));
-    for (const x of ways) if (Math.random() < 0.6) hold(x);
     return o;
   }
   for (const x of [1, 2, 3, 4, 5])
@@ -331,6 +359,15 @@ function drawOrder() {
   if (!o) return;
   $('#total').textContent = peso(o.total);
   $('#paid').textContent = peso(o.paid);
+  const has = CASH.filter((v) => o.pocket?.[v]);
+  $('#has').innerHTML = has.length
+    ? 'Also has' +
+      has.map((v) => `<span>${pic(v)}${o.pocket[v] > 1 ? '×' + o.pocket[v] : ''}</span>`).join('')
+    : '';
+  $('#has').setAttribute(
+    'aria-label',
+    has.length ? 'Also has ' + has.map((v) => `${o.pocket[v]} of ${peso(v)}`).join(', ') : 'Has nothing else',
+  );
   const c = $('#cash'),
     H = c.clientHeight * 1.12;
   c.replaceChildren(
@@ -401,6 +438,7 @@ function drawTray() {
   $('#hint').hidden = l.length > 0;
   $('#clr').hidden = !l.length;
   if (S.show) $('#clr').hidden = $('#hint').hidden = true;
+  $('#app').classList.toggle('best', !!S.show);
   $('#askb').disabled = !!S.show;
   $('#laid').inert = $('#bills').inert = $('#coins').inert = !!S.show;
   $('#give').textContent = S.show
@@ -626,10 +664,23 @@ function answer() {
   );
 }
 /** a miss: the clock stops while the counter shows what would have earned the most */
-function reveal(over) {
+function reveal(over, result) {
   const o = S.cur,
     a = solve(o),
-    gave = S.tray;
+    gave = S.tray,
+    [math, reason] = why(o, a),
+    first = o.first || o;
+  S.misses.push({
+    name: S.line[0].name,
+    total: o.total,
+    paid: sum(first.cash),
+    result,
+    best: tell(a),
+    math,
+    reason,
+  });
+  $('#why').innerHTML = `<p>${math}</p><p>${reason}</p>`;
+  $('#why').hidden = false;
   askPanel(false, false);
   S.reply = null;
   S.show = { gave, over };
@@ -637,6 +688,7 @@ function reveal(over) {
   if (a) {
     o.cash = a.cash;
     o.paid = sum(a.cash);
+    o.pocket = a.pocket;
   }
   guard = performance.now() + 400;
   $('#name').textContent = 'Best answer';
@@ -648,6 +700,7 @@ function reveal(over) {
 function next() {
   const { gave, over, cash } = S.show;
   S.show = null;
+  $('#why').hidden = true;
   $('#say').lang = 'fil';
   S.tray = gave;
   if (over) return finish();
@@ -664,7 +717,7 @@ function sorry() {
   gain('No sale', 1);
   sound('over');
   mouths(-2);
-  reveal();
+  reveal(false, 'No sale');
 }
 
 function give() {
@@ -706,7 +759,7 @@ function give() {
     buzz(40);
     mouths(8);
     const cash = o.cash;
-    reveal();
+    reveal(false, `You gave ${peso(x)} too much`);
     S.show.cash = cash;
     return;
   }
@@ -751,9 +804,9 @@ function finish() {
   }, 1100);
 }
 const RANK = [
-  [160, 'Aling Nena level'],
-  [105, 'Suki ng buong barangay'],
-  [75, 'Mabilis magsukli'],
+  [200, 'Aling Nena level'],
+  [130, 'Suki ng buong barangay'],
+  [80, 'Mabilis magsukli'],
   [50, 'Marunong nang magsukli'],
   [-1e9, 'Bantay lang muna'],
 ];
@@ -774,19 +827,27 @@ const HERO =
     )
     .join('') +
   '</div>';
-function show() {
+function show(review) {
   const p = S.phase,
     b = $('#body');
-  b.className = p;
+  b.className = review ? 'miss' : p;
   $('#app').classList.toggle('play', p == 'play');
   $('#panel').inert = p == 'play';
   for (const q of ['#top', '#cust', '#order', '#mat', '#till']) $(q).inert = p != 'play';
   if (p == 'start')
-    b.innerHTML = `<div><h1 lang="fil">Sukli</h1><p class="lead">Give every customer the right change before the minute is up.</p></div>${HERO}<ul class="how"><li>Tap money to lay it out or take it back.</li><li>Your drawer can run out of coins.</li><li>Short? Ask “Meron ka bang ₱50?”</li><li>Miss one and you’ll see the best answer.</li></ul>`;
+    b.innerHTML = `<div><h1 lang="fil">Sukli</h1><p class="lead">Give every customer the right change before the minute is up.</p></div>${HERO}<ul class="how"><li>Tap money to lay it out or take it back.</li><li>Your drawer can run out of coins.</li><li>Short? See what else they have, and ask.</li><li>Miss one and you’ll see the best answer.</li></ul>`;
   if (p == 'pause')
     b.innerHTML = '<div><h2>Paused</h2><p class="lead">The line is right where you left it.</p></div>';
   if (p == 'end')
     b.innerHTML = `<h2><span lang="fil">${RANK.find((r) => S.kita >= r[0])[1]}</span></h2><div><p class="sum">${peso(S.kita)}</p><p class="lead">${S.top ? 'Earned today. Your best so far.' : `Earned today. Your best is ${peso(best)}.`}</p></div><dl><dt>Customers served</dt><dd>${S.served}</dd><dt>Exact change</dt><dd>${S.exact}</dd><dt>Asks that worked</dt><dd>${S.asked ? S.got + ' of ' + S.asked : 0}</dd><dt>Given away by mistake</dt><dd>${peso(S.gave)}</dd></dl>`;
+  if (review)
+    b.innerHTML = `<h2>What you missed</h2><ol id="misses" tabindex="0">${S.misses.map((m) => `<li><p>${m.result}</p><p>${m.name.split(',')[0]} owed ${peso(m.total)} and paid ${peso(m.paid)}</p><p>${m.best}</p><p>${m.math}. ${m.reason}</p></li>`).join('')}</ol>`;
+  $('#missb').hidden = p != 'end' || !S.misses.length;
+  $('#missb').textContent = review
+    ? 'Back to results'
+    : S.misses.length == 1
+      ? 'See the one you missed'
+      : `See the ${S.misses.length} you missed`;
   if (p == 'end') $('#panel').focus({ preventScroll: true });
   $('#start').textContent = {
     start: 'Open the store',
@@ -819,7 +880,7 @@ function tick(now) {
         gain('Time’s up', 1);
         sound('over');
         drawHud();
-        reveal(true);
+        reveal(true, 'Time ran out');
       } else finish();
     } else drawHud();
   }
@@ -874,6 +935,7 @@ $('#asks').addEventListener('click', (e) => {
   const x = e.target.closest('button')?.dataset.x;
   if (x) ask(x == 'small' ? x : +x);
 });
+$('#missb').addEventListener('click', () => show($('#body').className != 'miss'));
 $('#start').addEventListener('click', () => {
   if (S.phase == 'pause') {
     S.phase = 'play';

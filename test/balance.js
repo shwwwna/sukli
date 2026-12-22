@@ -1,5 +1,5 @@
 // How hard is the game? Four kinds of player go through 60 rounds each on a sped-up clock. They see what a person sees:
-// the order and the drawer, never what the customer is carrying. Run: node test/balance.js [rounds]
+// the order, the drawer and what else the customer has. Run: node test/balance.js [rounds]
 const L = require('./lib.js');
 const PLAYERS = {
   first: [5.0, 0.8, 0.15, 0],
@@ -42,6 +42,17 @@ const PLAY = ([think, tap, err, clever, rounds]) => {
     bad = [],
     ASK = [1, 2, 3, 4, 5, 10, 20, 50, 100],
     DEN = [500, 200, 100, 50, 20, 10, 5, 1];
+  // what they would hand back after this ask, given what the customer shows
+  const can = (o, x) => {
+    const n = T.swap(o, x);
+    return n && !n.same && T.fewest(worth(n.cash) - o.total, T.drawer(n.cash));
+  };
+  // no single ask works: one that opens the way for a second
+  const pair = (o) =>
+    ASK.find((x) => {
+      const n = T.swap(o, x);
+      return n && !n.same && ASK.some((y) => can({ ...o, cash: n.cash, pocket: n.pocket }, y));
+    });
   const worth = (o) => o.reduce((s, v) => s + v, 0);
   for (let r = 0; r < rounds; r++) {
     q('#start').click();
@@ -119,7 +130,7 @@ const PLAY = ([think, tap, err, clever, rounds]) => {
           // decide
           const direct = T.fewest(o.change, st),
             best = ASK.filter((x) => !plan.tried.includes(x))
-              .map((x) => [x, T.can(o, x)])
+              .map((x) => [x, can(o, x)])
               .filter((a) => a[1])
               .sort((a, b) => a[1].length - b[1].length || a[0] - b[0])[0];
           if (!direct && !plan.mull) {
@@ -162,6 +173,11 @@ const PLAY = ([think, tap, err, clever, rounds]) => {
             if (Math.random() < err && st[5] && l.length) l = [...l, 5];
             plan.q = l;
             plan.at = S.t + tap;
+            continue;
+          }
+          const two = !best && !direct && !plan.tried.length && think < 3 && pair(o);
+          if (two) {
+            go(two);
             continue;
           }
           if (best && plan.tried.length < 2) {
