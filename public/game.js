@@ -33,24 +33,6 @@ function spread(vals, H, room) {
   return vals.map((v, i) => ({ v, x: x[i] * k, w: d[i][0], h: d[i][1] }));
 }
 
-/* goods: name and price */
-const GOODS = {
-  itlog: 10,
-  kape: 12,
-  noodles: 14,
-  sardinas: 28,
-  suka: 9,
-  toyo: 8,
-  shampoo: 7,
-  sabon: 16,
-  yelo: 5,
-  softdrinks: 22,
-  pandesal: 4,
-  tsitsirya: 11,
-  load: 50,
-  'kilo bigas': 50,
-};
-
 /* people */
 const TONE = ['#c7d8ce', '#e2d5bf', '#c9d4df', '#e3cdc6', '#d3cfe0', '#dcdcc4'];
 const GROWN = [
@@ -130,18 +112,7 @@ const keep = (k, v) => {
 
 /* orders */
 const CASH = [500, 200, 100, 50, 20, 10, 5, 1];
-function basket() {
-  const lines = between(2, 3),
-    out = [],
-    names = Object.keys(GOODS);
-  while (out.length < lines) {
-    const g = pick(names);
-    if (!out.some((o) => o[0] == g)) out.push([g, GOODS[g] > 20 && g != 'kilo bigas' ? 1 : between(1, 3)]);
-  }
-  return out;
-}
-const sum = (a) => a.reduce((x, y) => x + y, 0),
-  sumOf = (l) => sum(l.map(([g, q]) => (GOODS[g] || 1) * q));
+const sum = (a) => a.reduce((x, y) => x + y, 0);
 /* totals that are one good ask away from a single bill: ₱150 paid with ₱200, "Meron ka bang singkwenta?", hand back ₱100 */
 const NEAR = [
   [150, 200],
@@ -159,35 +130,24 @@ function order(p) {
   if (p.kind == 'boss')
     return {
       kind: 'boss',
-      list: [['posporo', 1]],
       total: 1,
       paid: 1000,
       cash: [1000],
       change: 999,
       say: 'Wala po akong barya.',
     };
-  let list,
-    total,
+  let total,
     cash,
     say = p.kid
       ? 'Pabili raw po, sabi ni Mama.'
       : pick(['Pabili po.', 'Pagbilhan po.', 'Tao po! Pabili po.', 'Eto po ang bayad.']);
   const near = !p.kid && Math.random() < 0.25 && pick(NEAR);
   if (near) {
-    if (near[0] == 150 && Math.random() < 0.4) list = [['kilo bigas', 3]];
-    for (let i = 0; i < 4000 && !list; i++) {
-      const b = basket();
-      if (sumOf(b) == near[0]) list = b;
-    }
-  }
-  if (list) {
     total = near[0];
     cash = [near[1]];
   } else {
-    do {
-      list = basket();
-      total = sumOf(list);
-    } while (total % 10 == 0 || total < 20 || total > 180);
+    do total = between(21, 129);
+    while (total % 10 == 0);
     const fits = [50, 100, 200, 500].filter((b) => b > total);
     cash = [fits[Math.random() < 0.5 ? Math.min(1, fits.length - 1) : 0]];
     const r = total % 10;
@@ -197,7 +157,7 @@ function order(p) {
     }
   }
   const paid = sum(cash);
-  return { kind: '', list, total, paid, cash, change: paid - total, say };
+  return { kind: '', total, paid, cash, change: paid - total, say };
 }
 /** the fewest pieces that make an amount from a limited stock, or null when it can't be done */
 function fewest(amount, stock) {
@@ -361,7 +321,6 @@ function drawOrder() {
   const o = S.cur;
   $('#app').classList.toggle('idle', !o);
   if (!o) return;
-  $('#list').innerHTML = o.list.map(([g, q]) => `<li>${q} ${g}<b>${(GOODS[g] || 1) * q}</b></li>`).join('');
   $('#total').textContent = peso(o.total);
   $('#paid').textContent = peso(o.paid);
   const c = $('#cash'),

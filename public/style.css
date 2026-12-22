@@ -242,20 +242,6 @@ img {
   font-weight: 600;
   letter-spacing: -0.02em;
 }
-#list {
-  margin-top: 8px;
-  min-height: 60px;
-  line-height: 20px;
-}
-#list li {
-  display: flex;
-  gap: 8px;
-}
-#list b {
-  margin-left: auto;
-  font-weight: 450;
-  color: var(--mute);
-}
 #cash {
   position: relative;
   margin-top: 8px;
@@ -629,11 +615,6 @@ dd {
   #cash {
     height: 46px;
     margin-top: 5px;
-  }
-  #list {
-    margin-top: 5px;
-    min-height: 54px;
-    line-height: 18px;
   }
   #till {
     padding: 9px 16px 10px;

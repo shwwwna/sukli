@@ -67,7 +67,6 @@ const L = require('./lib.js');
         S.show = null;
         S.cur = {
           kind: '',
-          list: [['itlog', 1]],
           total: 10,
           paid: 20,
           cash: [20],
@@ -193,12 +192,12 @@ const L = require('./lib.js');
       await p.tap('#start');
       await next(p);
       let s; // turning away, kids, carolers, specials
-      await cust(
-        p,
-        { kind: 'boss', list: [['posporo', 1]], total: 1, paid: 1000, cash: [1000], change: 999 },
-        false,
-        { ...FULL, 500: 0, 200: 0, 100: 0 },
-      );
+      await cust(p, { kind: 'boss', total: 1, paid: 1000, cash: [1000], change: 999 }, false, {
+        ...FULL,
+        500: 0,
+        200: 0,
+        100: 0,
+      });
       await T(p, 50);
       await p.tap('#askb');
       await p.tap('#askn');
@@ -341,12 +340,10 @@ const L = require('./lib.js');
       await p.tap('#start');
       await next(p);
       let s; // the ₱50 ask, both ways
-      await cust(
-        p,
-        { list: [['kilo bigas', 3]], total: 150, paid: 200, cash: [200], change: 50, pocket: { 50: 1 } },
-        false,
-        { ...FULL, 50: 0 },
-      );
+      await cust(p, { total: 150, paid: 200, cash: [200], change: 50, pocket: { 50: 1 } }, false, {
+        ...FULL,
+        50: 0,
+      });
       await A(p, 50);
       s = await st(p);
       ok('asks for singkwenta', s.say == 'Meron ka bang singkwenta?', s);
@@ -412,7 +409,6 @@ const L = require('./lib.js');
       ok('two asks add up to the exact price: the ₱50 goes back', s.paid == '₱12' && s.change == 0, s);
       await cust(p, {
         kind: 'boss',
-        list: [['posporo', 1]],
         total: 1,
         paid: 1000,
         cash: [1000],

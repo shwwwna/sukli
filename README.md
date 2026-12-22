@@ -20,7 +20,7 @@ Push to `main`. Cloudflare Workers Builds picks it up and deploys it with `wrang
 
 | Path | What it is |
 | --- | --- |
-| `public/game.js` | The whole game: goods, customers, the drawer, asking, scoring, sound |
+| `public/game.js` | The whole game: customers, the drawer, asking, scoring, sound |
 | `public/style.css` | The look, light and dark |
 | `public/*.webp` | Bills and coins, drawn by `art/money.py` |
 | `art/` | Scripts that draw the money, the icons and the link preview |
@@ -31,7 +31,7 @@ Push to `main`. Cloudflare Workers Builds picks it up and deploys it with `wrang
 All of these are in `public/game.js`:
 
 - `FLOAT`: what is in the drawer when the store opens
-- `GOODS`: what people buy, and the prices
+- `order()`: how big the totals are and what customers pay with
 - `pockets()`: how often customers have what you ask for
 - `hard()`: what counts as too easy to ask
 - `LEN`: how many seconds a round lasts

@@ -35,7 +35,7 @@ const SIZES = [
           if (document.documentElement.scrollWidth > W || document.documentElement.scrollHeight > H)
             bad.push('page scrolls');
           for (const e of document.querySelectorAll(
-            'button,#top>*,#say,#name,#total,#paid,#list,#cash,#hero,#body,h1,h2,.lead,.how,dl,.n,.stk,#askq',
+            'button,#top>*,#say,#name,#total,#paid,#cash,#hero,#body,h1,h2,.lead,.how,dl,.n,.stk,#askq',
           )) {
             if (e.closest('[inert]') || e.closest('[hidden]')) continue;
             const s = getComputedStyle(e),
@@ -82,11 +82,6 @@ const SIZES = [
         S.till = { 500: 1, 200: 0, 100: 3, 50: 2, 20: 12, 10: 2, 5: 3, 1: 0 };
         S.cur = {
           kind: '',
-          list: [
-            ['pandesal', 3],
-            ['noodles', 1],
-            ['suka', 2],
-          ],
           total: 44,
           paid: 200,
           cash: [200],
@@ -207,11 +202,6 @@ const SIZES = [
         say.className = 'bad';
         S.cur = {
           kind: '',
-          list: [
-            ['kilo bigas', 2],
-            ['softdrinks', 1],
-            ['sardinas', 1],
-          ],
           total: 150,
           paid: 200,
           cash: [200],
@@ -219,12 +209,6 @@ const SIZES = [
           pocket: {},
         };
         T.drawOrder();
-        const l = document.querySelector('#list');
-        if (
-          l.scrollWidth > l.clientWidth + 1 ||
-          [...l.children].some((e) => e.getBoundingClientRect().height > 30)
-        )
-          out.push('order list wraps');
         S.cur = { ...S.cur, cash: [100, 50, 20, 10, 10, 5, 5, 1, 1, 1, 1, 1] };
         T.drawOrder();
         const k = document.querySelector('#cash').getBoundingClientRect();
