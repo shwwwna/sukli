@@ -53,7 +53,7 @@ const mouth = (c) =>
 const face = (p, c) =>
   `<svg viewBox="-25 -25 50 50"><g transform="scale(${p.kid ? 0.84 : 1})"><circle r="24" fill="${TONE[p.tone]}"/><g fill="#14201b"><circle cx="-8" cy="-4" r="2.500"/><circle cx="8" cy="-4" r="2.500"/></g><g fill="none" stroke="#14201b" stroke-width="2.200" stroke-linecap="round"><path class="mo" d="${mouth(c)}"/><path class="br" d="M-12.500-11.500L-5-9M12.500-11.500L5-9" opacity="0"/></g></g></svg>`;
 
-/* the drawer: what you open the day with. A customer's cash joins it once they are served. */
+/* the drawer: what you open the day with. A customer's cash is yours to use as soon as they pay. */
 const FLOAT = { 500: 1, 200: 1, 100: 3, 50: 2, 20: 3, 10: 4, 5: 3, 1: 7 };
 /* what you can ask for, and how you say it */
 const WORD = {
@@ -182,10 +182,18 @@ function paying(o, got) {
   while (cash.length > 1 && sum(cash) - cash[0] >= o.total) cash.shift();
   return cash;
 }
+/** everything you can hand out while this cash lies on the counter. S.till itself takes it in when the sale is done. */
+function drawer(cash = []) {
+  const all = { ...S.till };
+  for (const v of cash) if (v in all) all[v]++;
+  return all;
+}
 /** the change you would owe if they had the amount you ask for */
 const after = (o, x) => sum(paying(o, fewest(x, ENDLESS))) - o.total;
+/** the pieces to hand back if they had the amount you ask for, or null when that can't be done */
+const can = (o, x) => fewest(after(o, x), drawer(paying(o, fewest(x, ENDLESS))));
 /** can this customer be given exact change right now? */
-const makes = (o) => !o.change || fewest(o.change, S.till);
+const makes = (o) => !o.change || fewest(o.change, drawer(o.cash));
 /** what happens when they are asked for an amount: null when they don't have it or it changes nothing */
 function swap({ cash, total, pocket }, x) {
   let got = null;
@@ -208,7 +216,7 @@ function solve(o) {
   let top = null;
   const look = (at, asks) => {
     const change = sum(at.cash) - o.total,
-      give = fewest(change, S.till);
+      give = fewest(change, drawer(at.cash));
     if (give) {
       const pay = buoFor(asks.length, change, give.length),
         rank = pay * 1e4 - asks.length * 100 - give.length;
@@ -230,7 +238,7 @@ const tell = (a) =>
         : '') + `${a.asks.length ? 'give' : 'Give'} ${a.change ? peso(a.change) : 'nothing'}`
     : 'Nothing works here';
 /** no easy ones: the change takes at least four pieces, or the drawer can't make it until you ask */
-const hard = (o) => (fewest(o.change, S.till) || { length: 9 }).length > 3;
+const hard = (o) => (fewest(o.change, drawer(o.cash)) || { length: 9 }).length > 3;
 /** the next customer: always hard, and always with an answer unless the drawer is nearly bare */
 function deal(p) {
   let o;
@@ -264,10 +272,10 @@ function pockets(o, p) {
   if (o.cash[0] > next && Math.random() < 0.5) hold(next);
   for (const x of ASK) {
     const c = after(o, x);
-    if (c > 9 && S.till[c] && Math.random() < 0.7) hold(x);
+    if (c > 9 && can(o, x)?.length == 1 && Math.random() < 0.7) hold(x);
   }
   if (makes(o) || Math.random() > 0.92) return o;
-  const ways = ASK.filter((x) => fewest(after(o, x), S.till));
+  const ways = ASK.filter((x) => can(o, x));
   if (ways.length) {
     hold(pick(ways.slice(0, 2)));
     for (const x of ways) if (Math.random() < 0.6) hold(x);
@@ -275,7 +283,7 @@ function pockets(o, p) {
   }
   for (const x of [1, 2, 3, 4, 5])
     for (const y of [10, 20, 50, 100])
-      if (fewest(after({ ...o, cash: paying(o, fewest(x, ENDLESS)) }, y), S.till)) {
+      if (can({ ...o, cash: paying(o, fewest(x, ENDLESS)) }, y)) {
         hold(x);
         hold(y);
         return o;
@@ -337,7 +345,7 @@ function drawOrder() {
   );
 }
 const traySum = () => S.tray.reduce((s, p) => s + p.v, 0),
-  left = (v) => (S.till[v] || 0) - S.tray.filter((p) => p.v == v).length;
+  left = (v) => drawer(S.cur?.cash)[v] - S.tray.filter((p) => p.v == v).length;
 function drawTill() {
   for (const v of TILL) {
     const n = left(v),
@@ -519,6 +527,7 @@ function serveNext() {
   drawOrder();
   say(S.cur.say);
   drawTray();
+  bump(S.cur.cash);
 }
 function leave() {
   for (const e of $('#laid').children) {
@@ -535,12 +544,10 @@ function leave() {
   drawOrder();
   drawTray();
 }
-/** the sale is done: the change leaves the drawer, the customer's cash goes in */
+/** the sale is done: the change leaves the drawer, the customer's cash stays in it */
 function settle() {
+  S.till = drawer(S.cur.cash);
   for (const p of S.tray) S.till[p.v]--;
-  const cash = S.cur.cash.filter((v) => v in S.till);
-  for (const v of cash) S.till[v]++;
-  setTimeout(() => bump(cash), 60);
 }
 
 /* asking */
@@ -582,6 +589,13 @@ function answer() {
     o.pocket = to.pocket;
     o.paid = sum(to.cash);
     o.change = o.paid - o.total;
+    // a bill they took back can't stay in the change
+    for (const v of new Set(to.back))
+      while (v in S.till && left(v) < 0)
+        S.tray.splice(
+          S.tray.findIndex((p) => p.v == v),
+          1,
+        );
     mouths(4);
     say(
       o.kind == 'boss'
@@ -594,6 +608,8 @@ function answer() {
     sound('tap', to.got[0]);
     buzz(12);
     drawOrder();
+    drawTray();
+    bump(to.got);
     $('#paid').classList.remove('pop');
     void $('#paid').offsetWidth;
     return $('#paid').classList.add('pop');

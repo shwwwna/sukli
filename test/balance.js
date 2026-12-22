@@ -77,14 +77,14 @@ const PLAY = ([think, tap, err, clever, rounds]) => {
           bad.push('sums ' + JSON.stringify(o));
         if (!o.kind || o.kind == 'boss') {
           c.all++;
-          if (!T.fewest(o.change, S.till)) {
+          if (!T.makes(o)) {
             c.need++;
             if (!o.kind && !S.line[0].kid) {
               c.adult = (c.adult || 0) + 1;
               if (
-                !ASK.some((x) => T.fewest(T.after(o, x), S.till)) &&
+                !ASK.some((x) => T.can(o, x)) &&
                 ![20, 50, 100, 200].some(
-                  (b) => b >= o.total && b < o.cash[0] && T.fewest(b - o.total, S.till),
+                  (b) => b >= o.total && b < o.cash[0] && T.fewest(b - o.total, T.drawer([b])),
                 )
               )
                 c.dead = (c.dead || 0) + 1;
@@ -119,7 +119,7 @@ const PLAY = ([think, tap, err, clever, rounds]) => {
           // decide
           const direct = T.fewest(o.change, st),
             best = ASK.filter((x) => !plan.tried.includes(x))
-              .map((x) => [x, T.fewest(T.after(o, x), st)])
+              .map((x) => [x, T.can(o, x)])
               .filter((a) => a[1])
               .sort((a, b) => a[1].length - b[1].length || a[0] - b[0])[0];
           if (!direct && !plan.mull) {

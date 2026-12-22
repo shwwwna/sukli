@@ -172,6 +172,44 @@ const L = require('./lib.js');
       await heard(p);
       s = await st(p);
       ok('they do not have it: nothing changes', s.change == 66 && /wala|Ubos/i.test(s.say), s);
+      // their cash is usable at once, and goes back with them
+      const NONE = { 500: 0, 200: 0, 100: 0, 50: 0, 20: 0, 10: 0, 5: 0, 1: 0 };
+      await cust(p, { total: 95, paid: 105, cash: [100, 5], change: 10, pocket: { 5: 1 } }, false, NONE);
+      s = await st(p);
+      ok('their cash is in the drawer as soon as they pay', s.shown[100] == 1 && s.shown[5] == 1, s);
+      await A(p, 5);
+      await heard(p);
+      s = await st(p);
+      ok('what they add is too', s.paid == '₱110' && s.shown[5] == 2, s);
+      await cust(p, { total: 40, paid: 105, cash: [100, 5], change: 65, pocket: { 50: 1 } }, false, NONE);
+      await T(p, 100, 5);
+      await A(p, 50);
+      await heard(p);
+      s = await st(p);
+      ok(
+        'a bill they take back leaves the drawer and your change',
+        s.paid == '₱55' && s.shown[100] == 0 && s.shown[50] == 1 && s.tray.join() == '5',
+        s,
+      );
+      await cust(p, { total: 94, paid: 105, cash: [100, 5], change: 11 }, false, { ...NONE, 5: 1, 1: 1 });
+      await T(p, 5, 5, 1);
+      let n0 = (await st(p)).exact;
+      await p.tap('#give');
+      s = await st(p);
+      ok(
+        'their own coin can be part of their change',
+        s.exact == n0 + 1 && s.till[100] == 1 && s.till[5] == 0 && s.till[1] == 0,
+        s,
+      );
+      await next(p);
+      await cust(p, { total: 60, paid: 100, cash: [100], change: 40 }, false, NONE);
+      await p.tap('#askb');
+      await p.tap('#askn');
+      await p.waitForTimeout(450);
+      await p.tap('#give');
+      s = await st(p);
+      ok('no sale: their cash goes back', s.till[100] == 0 && s.shown[100] == 0, s);
+      await next(p);
       await cust(p, { total: 8, paid: 100, cash: [100], change: 92, pocket: { 20: 1 } });
       await A(p, 'small');
       await heard(p);
@@ -452,7 +490,7 @@ const L = require('./lib.js');
           if (!a) c.none++;
           else if (
             s(a.give) != s(a.cash) - o.total ||
-            a.give.some((v) => a.give.filter((w) => w == v).length > S.till[v])
+            a.give.some((v) => a.give.filter((w) => w == v).length > T.drawer(a.cash)[v])
           )
             c.bad.push(a);
         }
