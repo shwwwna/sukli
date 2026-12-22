@@ -1,5 +1,5 @@
 // How hard is the game? Four kinds of player go through 60 rounds each on a sped-up clock. They see what a person sees:
-// the order, the drawer and what else the customer has. Run: node test/balance.js [rounds]
+// the order, the drawer and what else the customer has. Run: node test/balance.js [rounds] [daily]
 const L = require('./lib.js');
 const PLAYERS = {
   first: [5.0, 0.8, 0.15, 0],
@@ -7,6 +7,7 @@ const PLAYERS = {
   good: [2.2, 0.4, 0.04, 1],
   pro: [1.2, 0.28, 0.02, 1],
 }; // think, per tap, slip chance, goes for "buo"
+const DAILY = process.argv[3] == 'daily';
 const ROUNDS = +process.argv[2] || 60;
 const CLOCK = () => {
   let now = 0,
@@ -35,7 +36,7 @@ const CLOCK = () => {
   window.webkitAudioContext = undefined;
   Element.prototype.animate = () => ({});
 };
-const PLAY = ([think, tap, err, clever, rounds]) => {
+const PLAY = ([think, tap, err, clever, rounds, daily]) => {
   const T = window.__t,
     q = (s) => document.querySelector(s),
     out = [],
@@ -55,7 +56,8 @@ const PLAY = ([think, tap, err, clever, rounds]) => {
     });
   const worth = (o) => o.reduce((s, v) => s + v, 0);
   for (let r = 0; r < rounds; r++) {
-    q('#start').click();
+    if (daily) T.open(r + 1);
+    else q('#start').click();
     let plan = null,
       cur = null,
       steps = 0;
@@ -82,6 +84,7 @@ const PLAY = ([think, tap, err, clever, rounds]) => {
       if (S.cur && !S.reply && S.cur !== cur) {
         cur = S.cur;
         const o = cur;
+        if (!T.makes(o) && !T.solve(o)) c.none = (c.none || 0) + 1;
         const tot = +q('#total').textContent.replace(/[₱,]/g, ''),
           paid = +q('#paid').textContent.replace(/[₱,]/g, '');
         if (tot + o.change != paid || paid != worth(o.cash) || o.change < 0)
@@ -226,7 +229,7 @@ const PLAY = ([think, tap, err, clever, rounds]) => {
       L.watch(p, log, name);
       await p.addInitScript(CLOCK);
       await p.goto(srv.url);
-      const r = await p.evaluate(PLAY, [...a, ROUNDS]);
+      const r = await p.evaluate(PLAY, [...a, ROUNDS, DAILY]);
       await c.close();
       return [name, r];
     }),
@@ -243,6 +246,7 @@ const PLAY = ([think, tap, err, clever, rounds]) => {
       `| earned ${pct(k, 0.2)} ${pct(k, 0.5)} ${pct(k, 0.8)} max ${Math.max(...k)}`,
       `| cannot make change ${Math.round((100 * sum(out, 'need')) / sum(out, 'all'))}%`,
       `| per round: asks ${(sum(out, 'ask') / R).toFixed(1)}, worked ${Math.round((100 * sum(out, 'hit')) / Math.max(1, sum(out, 'ask')))}%, buo ${(sum(out, 'buo') / R).toFixed(1)}, overpaid ${(sum(out, 'over') / R).toFixed(1)}, turned away ${(sum(out, 'sorry') / R).toFixed(1)}, best answer shown ${(sum(out, 'miss') / R).toFixed(1)}`,
+      `| no answer at all ${(sum(out, 'none') / R).toFixed(2)} a round`,
       `| short, grown-up, first ask worked ${Math.round((100 * sum(out, 'h1')) / Math.max(1, sum(out, 'f1')))}%`,
       `| no question could fix ${Math.round((100 * sum(out, 'dead')) / Math.max(1, sum(out, 'adult')))}%`,
       '| worked by amount ' +

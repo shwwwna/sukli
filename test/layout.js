@@ -35,7 +35,7 @@ const SIZES = [
           if (document.documentElement.scrollWidth > W || document.documentElement.scrollHeight > H)
             bad.push('page scrolls');
           for (const e of document.querySelectorAll(
-            'button,#top>*,#say,#name,#total,#paid,#has,#has span,#why,#why p,#missb,#cash,#hero,#body,h1,h2,.lead,.how,dl,.n,.stk,#askq',
+            'button,#top>*,#say,#name,#total,#paid,#has,#has span,#why,#why p,#missb,#day,#cash,#hero,#body,h1,h2,.lead,.how,dl,.n,.stk,#askq',
           )) {
             if (e.closest('[inert]') || e.closest('[hidden]')) continue;
             const s = getComputedStyle(e),

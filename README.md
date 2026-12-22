@@ -4,6 +4,8 @@ A one-minute browser game. You run a sari-sari store: tap bills and coins to han
 
 Play it at https://sukli.bysnstudio.com
 
+The daily round gives everyone the same customers, new at midnight in the Philippines, one try a day, with a result to share.
+
 ## Run it on your computer
 
 There is nothing to build. Serve the `public` folder and open the address it prints:
@@ -37,7 +39,9 @@ All of these are in `public/game.js`:
 - `LEN`: how many seconds a round lasts
 - `RANK`: the titles at the end, and what you need to earn for each
 
-Then run `node test/balance.js`. Four simulated players, from first-timer to expert, play 60 rounds each, and it prints how far they got.
+Changing any of these also changes that day's daily round for people who haven't played it yet.
+
+Then run `node test/balance.js`. Four simulated players, from first-timer to expert, play 60 rounds each, and it prints how far they got. Add `60 daily` to try the daily rounds instead.
 
 ## Checks
 

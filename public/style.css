@@ -610,6 +610,7 @@ img {
   max-width: 480px;
   width: 100%;
   justify-self: center;
+  margin-bottom: 16px;
 }
 #hero .bill {
   position: absolute;
@@ -649,6 +650,14 @@ img {
   color: var(--ink);
   font-size: 19px;
   font-weight: 650;
+}
+#more {
+  display: flex;
+  gap: 10px;
+}
+#more .go {
+  flex: 1;
+  font-size: 17px;
 }
 .sum {
   font-size: clamp(64px, 21vw, 104px);
@@ -785,7 +794,7 @@ dd {
   #start {
     grid-area: 2/1;
   }
-  #missb {
+  #more {
     grid-area: 2/2;
   }
 }

@@ -9,7 +9,7 @@ const to = (name) => path.join(__dirname, '../public', name);
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
   await page.goto(site.url, { waitUntil: 'networkidle' });
   await page.addStyleTag({
-    content: `#start, .how { display: none !important } #app { max-width: none !important }
+    content: `#start, #more, .how { display: none !important } #app { max-width: none !important }
       #panel { padding: 0 72px !important; grid-template-rows: 1fr !important } #body { gap: 0 40px !important; align-content: center !important }
       #body > div:first-child { grid-row: 1 / 9; align-self: center } #body h1 { font-size: 168px !important } .lead { font-size: 34px !important; margin-top: 18px !important }`,
   });

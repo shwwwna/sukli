@@ -572,6 +572,72 @@ const L = require('./lib.js');
       ok('first time you are short, it points to Ask', h[0] == 'Short on coins? Tap Ask', h);
       await c.close();
     })(),
+    (async () => {
+      // the daily round
+      const [c, p] = await open({
+        permissions: ['clipboard-read', 'clipboard-write'],
+        hasTouch: false,
+        isMobile: false,
+      });
+      const line = (day) =>
+        p.evaluate((day) => {
+          const T = window.__t;
+          T.open(day);
+          return JSON.stringify(
+            T.S.queue.map(({ p, o }) => [p.name, p.kid, p.tone, o.total, o.cash, o.pocket, o.say]),
+          );
+        }, day);
+      const a = await line(7);
+      await line(0);
+      ok('a day always brings the same customers', a == (await line(7)) && JSON.parse(a).length == 40);
+      ok('another day brings others', a != (await line(8)));
+      const q = await p.evaluate(() => {
+        const T = window.__t,
+          t0 = performance.now(),
+          left = [];
+        for (let d = 1; d <= 30; d++) {
+          T.open(d);
+          left.push(JSON.stringify(T.S.till) == JSON.stringify(T.FLOAT));
+        }
+        return [left.every(Boolean), (performance.now() - t0) / 30];
+      });
+      ok('it starts with a full drawer, in under 250 ms', q[0] && q[1] < 250, q);
+      await p.reload();
+      ok('the start screen offers it', (await p.textContent('#day')) == 'Play the daily round');
+      await p.click('#day');
+      await next(p);
+      const d = await p.evaluate(() => [window.__t.S.daily, window.__t.dayNo()]);
+      ok('it plays today', d[0] == d[1], d);
+      await cust(p);
+      await p.keyboard.press('3');
+      await p.keyboard.press('Enter');
+      await next(p);
+      await cust(p);
+      await p.keyboard.press('4');
+      await p.keyboard.press('Enter');
+      await p.waitForTimeout(450);
+      await p.keyboard.press('Enter');
+      await p.evaluate(() => window.__t.finish());
+      await p.waitForTimeout(1700);
+      ok('the end offers to share', (await p.textContent('#start')) == 'Share result');
+      await p.click('#start');
+      await p.waitForFunction(() => document.querySelector('#start').textContent == 'Copied', null, {
+        timeout: 2000,
+      });
+      const text = await p.evaluate(() => navigator.clipboard.readText());
+      ok('what gets shared', text == `Sukli daily ${d[0]}: −₱6\n🟩🟨\nhttps://sukli.bysnstudio.com`, text);
+      await p.reload();
+      ok('one try a day', (await p.textContent('#day')) == 'Share daily');
+      await p.evaluate(() => {
+        const now = Date.now;
+        Date.now = () => now() + 864e5;
+      });
+      await p.click('#start');
+      await p.evaluate(() => window.__t.finish());
+      await p.waitForTimeout(1700);
+      ok('and a new one tomorrow', (await p.textContent('#day')) == 'Daily round');
+      await c.close();
+    })(),
   ]);
   if (log.length || res.some((r) => r.startsWith('FAIL'))) process.exitCode = 1;
   console.log(

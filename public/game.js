@@ -3,9 +3,11 @@
 // S holds the whole round. S.cur is the customer at the counter, S.line the people waiting,
 // S.till the drawer, S.tray the change laid out so far and S.show the best answer after a miss. Money is a number (500 to 1).
 
+// Everything about a customer is drawn with rnd, so the daily round can swap in a seeded one.
+let rnd = Math.random;
 const $ = (s) => document.querySelector(s),
-  pick = (a) => a[(Math.random() * a.length) | 0],
-  between = (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
+  pick = (a) => a[(rnd() * a.length) | 0],
+  between = (a, b) => a + Math.floor(rnd() * (b - a + 1)),
   clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const LEN = 60,
   peso = (n) => (n < 0 ? '−' : '') + '₱' + Math.abs(n).toLocaleString('en-PH');
@@ -92,6 +94,9 @@ const fresh = () => ({
   boss: 0,
   show: null,
   misses: [],
+  daily: 0,
+  queue: [],
+  marks: '',
   top: false,
 });
 let S = fresh(),
@@ -99,11 +104,13 @@ let S = fresh(),
   mute = false,
   id = 0,
   guard = 0,
-  knows = false;
+  knows = false,
+  today = null; // the last daily round played: its number, what it earned and how each customer went
 try {
   best = +localStorage.getItem('sukli-best3') || 0;
   mute = localStorage.getItem('sukli-mute') == '1';
   knows = localStorage.getItem('sukli-asked') == '1';
+  today = JSON.parse(localStorage.getItem('sukli-day'));
 } catch {}
 const keep = (k, v) => {
   try {
@@ -142,7 +149,7 @@ function order(p) {
     say = p.kid
       ? 'Pabili raw po, sabi ni Mama.'
       : pick(['Pabili po.', 'Pagbilhan po.', 'Tao po! Pabili po.', 'Eto po ang bayad.']);
-  const near = !p.kid && Math.random() < 0.25 && pick(NEAR);
+  const near = !p.kid && rnd() < 0.25 && pick(NEAR);
   if (near) {
     total = near[0];
     cash = [near[1]];
@@ -150,9 +157,9 @@ function order(p) {
     do total = between(21, 129);
     while (total % 10 == 0);
     const fits = [50, 100, 200, 500].filter((b) => b > total);
-    cash = [fits[Math.random() < 0.5 ? Math.min(1, fits.length - 1) : 0]];
+    cash = [fits[rnd() < 0.5 ? Math.min(1, fits.length - 1) : 0]];
     const r = total % 10;
-    if (Math.random() < 0.25 && (r == 5 || r == 1 || r == 2)) {
+    if (rnd() < 0.25 && (r == 5 || r == 1 || r == 2)) {
       cash = [...cash, ...(r == 5 ? [5] : Array(r).fill(1))];
       say = `May dagdag po na ₱${r}.`;
     }
@@ -277,6 +284,26 @@ function deal(p) {
   }
   return o;
 }
+/** makes sure a pocket can cover an amount */
+function carry(k, x) {
+  const need = {};
+  for (const v of fewest(x, ENDLESS)) need[v] = (need[v] || 0) + 1;
+  for (const v in need) k[v] = Math.max(k[v] || 0, need[v]);
+}
+/** gives them what fixes this order with one ask, or else with two, if anything can */
+function rescue(o) {
+  const one = ASK.find((x) => can(o, x));
+  if (one) carry(o.pocket, one);
+  else
+    for (const x of ASK)
+      for (const y of ASK)
+        if (can({ ...o, cash: paying(o, fewest(x, ENDLESS)) }, y)) {
+          carry(o.pocket, x);
+          carry(o.pocket, y);
+          return o;
+        }
+  return o;
+}
 /** what else they carry. A clever ask works more often than not, and when the drawer can't cover the change they nearly always hold something that fixes it, if anything can. */
 function pockets(o, p) {
   const plain = !o.kind,
@@ -290,41 +317,68 @@ function pockets(o, p) {
           100: pick([0, 0, 0, 0, 1]),
         }
       : {});
-  const hold = (x) => {
-    const need = {};
-    for (const v of fewest(x, ENDLESS)) need[v] = (need[v] || 0) + 1;
-    for (const v in need) k[v] = Math.max(k[v] || 0, need[v]);
-  };
+  const hold = (x) => carry(k, x);
   if (o.kind == 'boss') hold(pick([1, 1, 20, 50, 100]));
   if (!plain) return o;
   const next = [20, 50, 100, 200].find((b) => b >= o.total);
-  if (o.cash[0] > next && Math.random() < 0.5) hold(next);
+  if (o.cash[0] > next && rnd() < 0.5) hold(next);
   for (const x of ASK) {
     const c = after(o, x);
-    if (c > 9 && can(o, x)?.length == 1 && Math.random() < 0.7) hold(x);
+    if (c > 9 && can(o, x)?.length == 1 && rnd() < 0.7) hold(x);
   }
-  if (makes(o) || Math.random() > 0.92) return o;
+  if (makes(o) || rnd() > 0.92) return o;
   const ways = ASK.filter((x) => can(o, x));
   if (ways.length) {
     hold(pick(ways.slice(0, 2)));
     return o;
   }
-  for (const x of [1, 2, 3, 4, 5])
-    for (const y of [10, 20, 50, 100])
-      if (can({ ...o, cash: paying(o, fewest(x, ENDLESS)) }, y)) {
-        hold(x);
-        hold(y);
-        return o;
-      }
-  return o;
+  return rescue(o);
+}
+function person(i, used) {
+  const kind = i == S.boss ? 'boss' : '',
+    kid = !kind && rnd() < 0.27,
+    name = kind ? 'Boss Rey' : pick((kid ? KIDS : GROWN).filter((x) => !used.includes(x)));
+  return { id: ++id, name, kid, kind, tone: (i * 5 + (i >> 2)) % 6 };
 }
 function enqueue() {
-  const i = S.n + S.line.length,
-    kind = i == S.boss ? 'boss' : '';
-  const used = S.line.map((p) => p.name),
-    kid = !kind && Math.random() < 0.27,
-    name = kind ? 'Boss Rey' : pick((kid ? KIDS : GROWN).filter((x) => !used.includes(x)));
-  S.line.push({ id: ++id, name, kid, kind, tone: (id * 5 + (id >> 2)) % 6 });
+  const i = S.n + S.line.length;
+  S.line.push(
+    S.queue[i]?.p ||
+      person(
+        i,
+        S.line.map((p) => p.name),
+      ),
+  );
+}
+
+/* the daily round: the same customers for everyone, new at midnight in the Philippines */
+const dayNo = () => Math.floor((Date.now() + 288e5 - Date.UTC(2026, 11, 23)) / 864e5) + 1;
+/** Fills S.queue from the day's number alone. Each customer is made for the drawer a perfect player would have by then.
+ *  Any change to how customers are made also changes that day's round, so publish those with care. */
+function plan(day) {
+  let a = Math.imul(day, 0x9e3779b1);
+  rnd = () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  S.boss = between(3, 6);
+  for (let i = 0; i < 40; i++) {
+    const p = person(
+        i,
+        S.queue.slice(-3).map((c) => c.p.name),
+      ),
+      o = deal(p),
+      best = solve(o);
+    S.queue.push({ p, o });
+    if (best) {
+      S.till = drawer(best.cash);
+      for (const v of best.give) S.till[v]--;
+    }
+  }
+  S.till = { ...FLOAT };
+  rnd = Math.random;
 }
 
 /* drawing */
@@ -545,10 +599,12 @@ const buzz = (n) => {
 };
 
 /* play */
-function open() {
+function open(day = 0) {
   S = fresh();
   S.phase = 'play';
-  S.boss = between(3, 6);
+  S.daily = day;
+  if (day) plan(day);
+  else S.boss = between(3, 6);
   for (let i = 0; i < 4; i++) enqueue();
   lastSec = -1;
   $('#gain').textContent = '';
@@ -556,8 +612,24 @@ function open() {
   show();
   serveNext();
 }
+/** In the daily round your own drawer may leave no answer. Then they also have what it takes, or pay the same total another way. */
+function unstick(o) {
+  const stuck = () => !makes(o) && !solve(o);
+  if (stuck()) rescue(o);
+  for (const loose of [[], fewest(o.total % 10, ENDLESS)])
+    for (const b of [50, 100, 200, 500]) {
+      if (!stuck()) return;
+      if (b <= o.total) continue;
+      o.cash = [b, ...loose];
+      o.paid = sum(o.cash);
+      o.change = o.paid - o.total;
+      o.say = 'Eto po ang bayad.';
+      rescue(o);
+    }
+}
 function serveNext() {
-  S.cur = deal(S.line[0]);
+  S.cur = S.queue[S.n]?.o || deal(S.line[0]);
+  if (S.daily) unstick(S.cur);
   $('#hint').textContent = knows || makes(S.cur) ? 'Your change goes here' : 'Short on coins? Tap Ask';
   S.wait = 0;
   guard = performance.now() + 260;
@@ -713,6 +785,7 @@ function next() {
 function sorry() {
   if (S.phase != 'play' || !S.cur || S.reply || S.show) return;
   S.lost++;
+  S.marks += '⬜';
   S.streak = 0;
   gain('No sale', 1);
   sound('over');
@@ -739,6 +812,7 @@ function give() {
   };
   const done = (t, p) => {
     S.served++;
+    S.marks += '🟩';
     say(t);
     gain(p);
     sound('ok');
@@ -759,6 +833,7 @@ function give() {
     buzz(40);
     mouths(8);
     const cash = o.cash;
+    S.marks += '🟨';
     reveal(false, `You gave ${peso(x)} too much`);
     S.show.cash = cash;
     return;
@@ -790,6 +865,10 @@ function finish() {
   S.cur = null;
   S.tray = [];
   S.t = LEN;
+  if (S.daily) {
+    today = { day: S.daily, kita: S.kita, marks: S.marks };
+    keep('sukli-day', JSON.stringify(today));
+  }
   S.top = S.kita > best;
   if (S.top) {
     best = S.kita;
@@ -835,24 +914,30 @@ function show(review) {
   $('#panel').inert = p == 'play';
   for (const q of ['#top', '#cust', '#order', '#mat', '#till']) $(q).inert = p != 'play';
   if (p == 'start')
-    b.innerHTML = `<div><h1 lang="fil">Sukli</h1><p class="lead">Give every customer the right change before the minute is up.</p></div>${HERO}<ul class="how"><li>Tap money to lay it out or take it back.</li><li>Your drawer can run out of coins.</li><li>Short? See what else they have, and ask.</li><li>Miss one and you’ll see the best answer.</li></ul>`;
+    b.innerHTML = `<div><h1 lang="fil">Sukli</h1><p class="lead">Give every customer the right change before the minute is up.</p></div>${HERO}<ul class="how"><li>Tap money to lay it out or take it back.</li><li>Your drawer can run out of coins.</li><li>Short? See what else they have, and ask.</li></ul>`;
   if (p == 'pause')
     b.innerHTML = '<div><h2>Paused</h2><p class="lead">The line is right where you left it.</p></div>';
   if (p == 'end')
-    b.innerHTML = `<h2><span lang="fil">${RANK.find((r) => S.kita >= r[0])[1]}</span></h2><div><p class="sum">${peso(S.kita)}</p><p class="lead">${S.top ? 'Earned today. Your best so far.' : `Earned today. Your best is ${peso(best)}.`}</p></div><dl><dt>Customers served</dt><dd>${S.served}</dd><dt>Exact change</dt><dd>${S.exact}</dd><dt>Asks that worked</dt><dd>${S.asked ? S.got + ' of ' + S.asked : 0}</dd><dt>Given away by mistake</dt><dd>${peso(S.gave)}</dd></dl>`;
+    b.innerHTML = `<h2><span lang="fil">${RANK.find((r) => S.kita >= r[0])[1]}</span></h2><div><p class="sum">${peso(S.kita)}</p><p class="lead">${S.daily ? `Daily round ${S.daily}. New customers tomorrow.` : S.top ? 'Earned today. Your best so far.' : `Earned today. Your best is ${peso(best)}.`}</p></div><dl><dt>Customers served</dt><dd>${S.served}</dd><dt>Exact change</dt><dd>${S.exact}</dd><dt>Asks that worked</dt><dd>${S.asked ? S.got + ' of ' + S.asked : 0}</dd><dt>Given away by mistake</dt><dd>${peso(S.gave)}</dd></dl>`;
   if (review)
     b.innerHTML = `<h2>What you missed</h2><ol id="misses" tabindex="0">${S.misses.map((m) => `<li><p>${m.result}</p><p>${m.name.split(',')[0]} owed ${peso(m.total)} and paid ${peso(m.paid)}</p><p>${m.best}</p><p>${m.math}. ${m.reason}</p></li>`).join('')}</ol>`;
   $('#missb').hidden = p != 'end' || !S.misses.length;
-  $('#missb').textContent = review
-    ? 'Back to results'
-    : S.misses.length == 1
-      ? 'See the one you missed'
-      : `See the ${S.misses.length} you missed`;
+  $('#missb').textContent = review ? 'Results' : `Your misses (${S.misses.length})`;
+  const played = today?.day == dayNo();
+  $('#day').hidden = p != 'end' && p != 'start';
+  $('#day').textContent =
+    p == 'end' && S.daily
+      ? 'Regular round'
+      : played
+        ? 'Share daily'
+        : p == 'start'
+          ? 'Play the daily round'
+          : 'Daily round';
   if (p == 'end') $('#panel').focus({ preventScroll: true });
   $('#start').textContent = {
     start: 'Open the store',
     pause: 'Continue',
-    end: 'Play again',
+    end: S.daily ? 'Share result' : 'Play again',
     play: 'Open the store',
   }[p];
 }
@@ -862,6 +947,22 @@ const pause = () => {
     show();
   }
 };
+
+async function share(b) {
+  const text = `Sukli daily ${today.day}: ${peso(today.kita)}\n${today.marks}\nhttps://sukli.bysnstudio.com`,
+    was = b.textContent;
+  try {
+    if (navigator.share && matchMedia('(pointer:coarse)').matches) return await navigator.share({ text });
+    await navigator.clipboard.writeText(text);
+    b.textContent = 'Copied';
+  } catch (e) {
+    if (e.name == 'AbortError') return;
+    b.textContent = 'Can’t share here';
+  }
+  setTimeout(() => {
+    if (['Copied', 'Can’t share here'].includes(b.textContent)) b.textContent = was;
+  }, 1600);
+}
 
 let last = 0;
 function tick(now) {
@@ -941,7 +1042,13 @@ $('#start').addEventListener('click', () => {
     S.phase = 'play';
     sound('open');
     show();
-  } else open();
+  } else if (S.phase == 'end' && S.daily) share($('#start'));
+  else open();
+});
+$('#day').addEventListener('click', () => {
+  if (S.phase == 'end' && S.daily) open();
+  else if (today?.day == dayNo()) share($('#day'));
+  else open(dayNo());
 });
 const drawMute = () => {
   $('#mute').setAttribute('aria-pressed', mute);
