@@ -1,8 +1,7 @@
 // Sukli: one minute behind the counter of a sari-sari store.
 //
 // S holds the whole round. S.cur is the customer at the counter, S.line the people waiting,
-// S.till the drawer and S.tray the change laid out so far. Money is a number (500 to 1);
-// 'k' is a candy, which children accept as one peso.
+// S.till the drawer, S.tray the change laid out so far and S.show the best answer after a miss. Money is a number (500 to 1).
 
 const $ = (s) => document.querySelector(s),
   pick = (a) => a[(Math.random() * a.length) | 0],
@@ -10,18 +9,14 @@ const $ = (s) => document.querySelector(s),
   clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const LEN = 60,
   peso = (n) => (n < 0 ? '−' : '') + '₱' + Math.abs(n).toLocaleString('en-PH');
-// Carolers only come by in the Philippine Christmas season, September to January 6.
-const pasko = ((d) => d.getMonth() > 7 || (d.getMonth() == 0 && d.getDate() < 7))(new Date());
 
 /* money */
-const TILL = [500, 200, 100, 50, 20, 10, 5, 1, 'k'],
-  worth = (v) => (v == 'k' ? 1 : v),
-  src = (v) => (v == 'k' ? 'kendi.webp' : (v < 50 ? 'c' : 'n') + v + '.webp'),
+const TILL = [500, 200, 100, 50, 20, 10, 5, 1],
+  src = (v) => (v < 50 ? 'c' : 'n') + v + '.webp',
   pic = (v) => `<img src="${src(v)}" alt=""${v >= 50 ? ' class="bill"' : ''} draggable="false">`;
-const label = (v) => (v == 'k' ? 'candy' : peso(v));
 const size = (v, H) => {
-  const h = H * (v == 'k' ? 0.6 : v >= 50 ? 0.76 : { 1: 0.78, 5: 0.84, 10: 0.89, 20: 0.96 }[v]);
-  return [h * (v == 'k' ? 1.842 : v >= 50 ? 2.4264 : 1), h];
+  const h = H * (v >= 50 ? 0.76 : { 1: 0.78, 5: 0.84, 10: 0.89, 20: 0.96 }[v]);
+  return [h * (v >= 50 ? 2.4264 : 1), h];
 };
 /** left edge of each piece: like pieces overlap closely, and all of them squeeze to fit the width */
 function spread(vals, H, room) {
@@ -77,7 +72,7 @@ const face = (p, c) =>
   `<svg viewBox="-25 -25 50 50"><g transform="scale(${p.kid ? 0.84 : 1})"><circle r="24" fill="${TONE[p.tone]}"/><g fill="#14201b"><circle cx="-8" cy="-4" r="2.500"/><circle cx="8" cy="-4" r="2.500"/></g><g fill="none" stroke="#14201b" stroke-width="2.200" stroke-linecap="round"><path class="mo" d="${mouth(c)}"/><path class="br" d="M-12.500-11.500L-5-9M12.500-11.500L5-9" opacity="0"/></g></g></svg>`;
 
 /* the drawer: what you open the day with. A customer's cash joins it once they are served. */
-const FLOAT = { 500: 1, 200: 1, 100: 3, 50: 2, 20: 3, 10: 4, 5: 3, 1: 7, k: 10 };
+const FLOAT = { 500: 1, 200: 1, 100: 3, 50: 2, 20: 3, 10: 4, 5: 3, 1: 7 };
 /* what you can ask for, and how you say it */
 const WORD = {
     1: 'piso',
@@ -102,7 +97,6 @@ const fresh = () => ({
   reply: null,
   phase: 'start',
   t: 0,
-  P: 100,
   kita: 0,
   n: 0,
   served: 0,
@@ -113,9 +107,8 @@ const fresh = () => ({
   line: [],
   cur: null,
   wait: 0,
-  since: 0,
-  plan: {},
-  left: false,
+  boss: 0,
+  show: null,
   top: false,
 });
 let S = fresh(),
@@ -125,7 +118,7 @@ let S = fresh(),
   guard = 0,
   knows = false;
 try {
-  best = +localStorage.getItem('sukli-best2') || 0;
+  best = +localStorage.getItem('sukli-best3') || 0;
   mute = localStorage.getItem('sukli-mute') == '1';
   knows = localStorage.getItem('sukli-asked') == '1';
 } catch {}
@@ -137,20 +130,13 @@ const keep = (k, v) => {
 
 /* orders */
 const CASH = [500, 200, 100, 50, 20, 10, 5, 1];
-const pieces = (c) =>
-  CASH.reduce((n, b) => {
-    n += Math.floor(c / b);
-    c %= b;
-    return n;
-  }, 0);
-function basket(n) {
-  const lines = n < 2 ? 1 : n < 5 ? between(1, 2) : n < 9 ? 2 : between(2, 3),
-    max = n < 2 ? 1 : n < 5 ? 2 : 3,
+function basket() {
+  const lines = between(2, 3),
     out = [],
     names = Object.keys(GOODS);
   while (out.length < lines) {
     const g = pick(names);
-    if (!out.some((o) => o[0] == g)) out.push([g, GOODS[g] > 20 && g != 'kilo bigas' ? 1 : between(1, max)]);
+    if (!out.some((o) => o[0] == g)) out.push([g, GOODS[g] > 20 && g != 'kilo bigas' ? 1 : between(1, 3)]);
   }
   return out;
 }
@@ -169,73 +155,49 @@ const NEAR = [
   [105, 200],
   [85, 100],
 ];
-function order(p, n) {
-  const kind = p.kind;
-  if (kind == 'carol')
-    return { kind, list: [], total: 0, paid: 0, cash: [], change: 0, say: 'Namamasko po!' };
-  if (kind == 'boss')
+function order(p) {
+  if (p.kind == 'boss')
     return {
-      kind,
-      list: [['kendi', 1]],
+      kind: 'boss',
+      list: [['posporo', 1]],
       total: 1,
       paid: 1000,
       cash: [1000],
       change: 999,
       say: 'Wala po akong barya.',
     };
-  let list, total;
-  do {
-    list = basket(n);
-    total = sumOf(list);
-  } while (total == 50 || total == 100 || total > (n < 2 ? 24 : n < 5 ? 60 : 160));
-  const fits = [20, 50, 100, 200, 500].filter((b) => b > total);
-  let cash = [fits[0]],
+  let list,
+    total,
+    cash,
     say = p.kid
       ? 'Pabili raw po, sabi ni Mama.'
       : pick(['Pabili po.', 'Pagbilhan po.', 'Tao po! Pabili po.', 'Eto po ang bayad.']);
-  const near = !kind && !p.kid && n > 4 && Math.random() < 0.34 && pick(NEAR);
-  let l = near && near[0] == 150 && Math.random() < 0.4 ? [['kilo bigas', 3]] : null;
-  if (near)
-    for (let i = 0; i < 4000 && !l; i++) {
-      const b = basket(9);
-      if (sumOf(b) == near[0]) l = b;
+  const near = !p.kid && Math.random() < 0.25 && pick(NEAR);
+  if (near) {
+    if (near[0] == 150 && Math.random() < 0.4) list = [['kilo bigas', 3]];
+    for (let i = 0; i < 4000 && !list; i++) {
+      const b = basket();
+      if (sumOf(b) == near[0]) list = b;
     }
-  if (l) {
-    list = l;
+  }
+  if (list) {
     total = near[0];
     cash = [near[1]];
   } else {
-    if (n > 1 && Math.random() < 0.45) cash = [fits[Math.min(1, fits.length - 1)]];
-    if (n > 6 && Math.random() < 0.16) cash = [500];
-    if (kind == 'exact') {
-      do {
-        list = basket(3);
-        total = sumOf(list);
-      } while (total < 20 || total > 60);
-      const t = Math.ceil(total / 10) - 1,
-        c = total - t * 10,
-        f = Math.ceil(c / 5) - 1;
-      cash = [...Array(t).fill(10), ...Array(f).fill(5), ...Array(c - f * 5).fill(1)];
-      say = 'Sakto po ’yan, puro barya.';
-    } else if (kind == 'keep') {
-      let tip;
-      do {
-        list = basket(3);
-        total = sumOf(list);
-        cash = [[20, 50, 100].find((b) => b > total) || 200];
-        tip = cash[0] - total;
-      } while (tip < 2 || tip > 15);
-      say = 'Keep the change na po!';
-    } else if (n > 2 && Math.random() < 0.4) {
-      const r = total % 10;
-      if (total > r && (r == 5 || r == 1 || r == 2)) {
-        cash = [...cash, ...(r == 5 ? [5] : Array(r).fill(1))];
-        say = `May dagdag po na ₱${r}.`;
-      }
+    do {
+      list = basket();
+      total = sumOf(list);
+    } while (total % 10 == 0 || total < 20 || total > 180);
+    const fits = [50, 100, 200, 500].filter((b) => b > total);
+    cash = [fits[Math.random() < 0.5 ? Math.min(1, fits.length - 1) : 0]];
+    const r = total % 10;
+    if (Math.random() < 0.25 && (r == 5 || r == 1 || r == 2)) {
+      cash = [...cash, ...(r == 5 ? [5] : Array(r).fill(1))];
+      say = `May dagdag po na ₱${r}.`;
     }
   }
   const paid = sum(cash);
-  return { kind: kind || '', list, total, paid, cash, change: paid - total, say };
+  return { kind: '', list, total, paid, cash, change: paid - total, say };
 }
 /** the fewest pieces that make an amount from a limited stock, or null when it can't be done */
 function fewest(amount, stock) {
@@ -262,14 +224,65 @@ function paying(o, got) {
 }
 /** the change you would owe if they had the amount you ask for */
 const after = (o, x) => sum(paying(o, fewest(x, ENDLESS))) - o.total;
-/** can this customer be given exact change right now? Kids also take candy for the last few pesos. */
-const makes = (o, p) =>
-  !o.change ||
-  fewest(o.change, S.till) ||
-  (p.kid && [1, 2, 3, 4].some((c) => c <= S.till.k && c <= o.change && fewest(o.change - c, S.till)));
+/** can this customer be given exact change right now? */
+const makes = (o) => !o.change || fewest(o.change, S.till);
+/** what happens when they are asked for an amount: null when they don't have it or it changes nothing */
+function swap({ cash, total, pocket }, x) {
+  let got = null;
+  if (x != 'small') got = fewest(x, pocket);
+  else for (const b of [20, 50, 100, 200]) if (!got && b >= total && b < cash[0]) got = fewest(b, pocket);
+  if (!got) return null;
+  const now = paying({ cash, total }, got);
+  if (sum(now) == sum(cash)) return { got, same: true };
+  const back = [...cash, ...got],
+    k = { ...pocket };
+  for (const v of got) k[v]--;
+  for (const v of now) back.splice(back.indexOf(v), 1);
+  for (const v of back) k[v] = (k[v] || 0) + 1;
+  return { got, back, cash: now, total, pocket: k };
+}
+/** "buo": you asked, and now there is one single piece to hand back, or nothing at all. A round amount is good too. */
+const buoFor = (asked, change, n) => (!asked || change % 10 ? 0 : n < 2 ? 5 : 2);
+/** the answer that earns the most, knowing what they carry: at most two questions, then the fewest pieces */
+function solve(o) {
+  let top = null;
+  const look = (at, asks) => {
+    const change = sum(at.cash) - o.total,
+      give = fewest(change, S.till);
+    if (give) {
+      const pay = buoFor(asks.length, change, give.length),
+        rank = pay * 1e4 - asks.length * 100 - give.length;
+      if (!top || rank > top.rank) top = { asks, give, cash: at.cash, change, rank };
+    }
+    if (asks.length < 2)
+      for (const x of [...ASK, 'small']) {
+        const next = swap(at, x);
+        if (next && !next.same) look(next, [...asks, x]);
+      }
+  };
+  look({ cash: o.cash, total: o.total, pocket: o.pocket || {}, ...o.first }, []);
+  return top;
+}
+const tell = (a) =>
+  a
+    ? (a.asks.length
+        ? `Ask for ${a.asks.map((x) => (x == 'small' ? 'less' : peso(x))).join(', then ')}, `
+        : '') + `${a.asks.length ? 'give' : 'Give'} ${a.change ? peso(a.change) : 'nothing'}`
+    : 'Nothing works here';
+/** no easy ones: the change takes at least four pieces, or the drawer can't make it until you ask */
+const hard = (o) => (fewest(o.change, S.till) || { length: 9 }).length > 3;
+/** the next customer: always hard, and always with an answer unless the drawer is nearly bare */
+function deal(p) {
+  let o;
+  for (let i = 0; i < 80; i++) {
+    o = pockets(order(p), p);
+    if ((o.kind || hard(o)) && (makes(o) || solve(o))) break;
+  }
+  return o;
+}
 /** what else they carry. A clever ask works more often than not, and when the drawer can't cover the change they nearly always hold something that fixes it, if anything can. */
 function pockets(o, p) {
-  const plain = !o.kind && !p.kid,
+  const plain = !o.kind,
     k = (o.pocket = plain
       ? {
           1: pick([0, 1, 2, 3, 4, 5]),
@@ -286,7 +299,6 @@ function pockets(o, p) {
     for (const v in need) k[v] = Math.max(k[v] || 0, need[v]);
   };
   if (o.kind == 'boss') hold(pick([1, 1, 20, 50, 100]));
-  if (p.kid && !o.kind && Math.random() < 0.25) hold(between(1, 4));
   if (!plain) return o;
   const next = [20, 50, 100, 200].find((b) => b >= o.total);
   if (o.cash[0] > next && Math.random() < 0.5) hold(next);
@@ -294,7 +306,7 @@ function pockets(o, p) {
     const c = after(o, x);
     if (c > 9 && S.till[c] && Math.random() < 0.7) hold(x);
   }
-  if (makes(o, p) || Math.random() > 0.92) return o;
+  if (makes(o) || Math.random() > 0.92) return o;
   const ways = ASK.filter((x) => fewest(after(o, x), S.till));
   if (ways.length) {
     hold(pick(ways.slice(0, 2)));
@@ -312,26 +324,11 @@ function pockets(o, p) {
 }
 function enqueue() {
   const i = S.n + S.line.length,
-    pl = S.plan,
-    kind =
-      i == pl.exact || i == pl.coins
-        ? 'exact'
-        : i == pl.keep
-          ? 'keep'
-          : i == pl.carol
-            ? 'carol'
-            : i == pl.boss
-              ? 'boss'
-              : '';
+    kind = i == S.boss ? 'boss' : '';
   const used = S.line.map((p) => p.name),
     kid = !kind && Math.random() < 0.27,
-    name =
-      kind == 'boss'
-        ? 'Boss Rey'
-        : kind == 'carol'
-          ? 'Carolers'
-          : pick((kid ? KIDS : GROWN).filter((x) => !used.includes(x)));
-  S.line.push({ id: ++id, name, kid: kid || kind == 'carol', kind, tone: (id * 5 + (id >> 2)) % 6 });
+    name = kind ? 'Boss Rey' : pick((kid ? KIDS : GROWN).filter((x) => !used.includes(x)));
+  S.line.push({ id: ++id, name, kid, kind, tone: (id * 5 + (id >> 2)) % 6 });
 }
 
 /* drawing */
@@ -339,9 +336,7 @@ const say = (t, bad) => {
   $('#say').textContent = t;
   $('#say').className = bad === true || bad == 1 ? 'bad' : bad || '';
 };
-const curve = () =>
-  S.P > 58 ? 5.5 - (100 - S.P) * 0.09 : S.P > 28 ? 1.5 - (58 - S.P) * 0.13 : -3.5 - (28 - S.P) * 0.07;
-function mouths(c = curve()) {
+function mouths(c) {
   for (const m of document.querySelectorAll('#cust .mo')) m.setAttribute('d', mouth(c));
   for (const b of document.querySelectorAll('#cust .br')) b.setAttribute('opacity', c < -3 ? 1 : 0);
 }
@@ -356,7 +351,6 @@ function drawPeople() {
     .map((q) => face(q, 4))
     .join('');
   $('#name').textContent = p.name;
-  mouths();
 }
 function put(el, p, H) {
   el.style.width = p.w + 'px';
@@ -367,12 +361,9 @@ function drawOrder() {
   const o = S.cur;
   $('#app').classList.toggle('idle', !o);
   if (!o) return;
-  $('#list').innerHTML =
-    o.list.map(([g, q]) => `<li>${q} ${g}<b>${(GOODS[g] || 1) * q}</b></li>`).join('') ||
-    '<li lang="en">Give any amount</li>';
+  $('#list').innerHTML = o.list.map(([g, q]) => `<li>${q} ${g}<b>${(GOODS[g] || 1) * q}</b></li>`).join('');
   $('#total').textContent = peso(o.total);
   $('#paid').textContent = peso(o.paid);
-  $('#askb').disabled = o.kind == 'carol';
   const c = $('#cash'),
     H = c.clientHeight * 1.12;
   c.replaceChildren(
@@ -386,7 +377,7 @@ function drawOrder() {
     }),
   );
 }
-const traySum = () => S.tray.reduce((s, p) => s + worth(p.v), 0),
+const traySum = () => S.tray.reduce((s, p) => s + p.v, 0),
   left = (v) => (S.till[v] || 0) - S.tray.filter((p) => p.v == v).length;
 function drawTill() {
   for (const v of TILL) {
@@ -394,10 +385,7 @@ function drawTill() {
       b = $('#m' + v);
     b.querySelector('.n').textContent = n;
     b.classList.toggle('out', n < 1);
-    b.setAttribute(
-      'aria-label',
-      `${v == 'k' ? 'Candy, worth ₱1 to kids' : peso(v)}, ${n ? n + ' left' : v == 'k' ? 'none left' : 'none left, ask for some'}`,
-    );
+    b.setAttribute('aria-label', `${peso(v)}, ${n ? n + ' left' : 'none left, ask for some'}`);
   }
 }
 const still = matchMedia('(prefers-reduced-motion:reduce)');
@@ -431,7 +419,7 @@ function drawTray() {
       e.type = 'button';
       e.className = 'pc new';
       e.dataset.id = p.id;
-      e.setAttribute('aria-label', 'Take back ' + label(p.v));
+      e.setAttribute('aria-label', 'Take back ' + peso(p.v));
       e.innerHTML = pic(p.v);
       put(e, q);
       e.style.transform = to + ' translateY(16px) scale(1.080)';
@@ -445,35 +433,25 @@ function drawTray() {
   $('#hint').hidden = $('#clr').hidden = false;
   $('#hint').hidden = l.length > 0;
   $('#clr').hidden = !l.length;
-  $('#give').textContent = l.length ? 'Give ' + peso(traySum()) : 'Give nothing';
+  if (S.show) $('#clr').hidden = $('#hint').hidden = true;
+  $('#askb').disabled = !!S.show;
+  $('#laid').inert = $('#bills').inert = $('#coins').inert = !!S.show;
+  $('#give').textContent = S.show
+    ? S.show.over
+      ? 'See results'
+      : 'Next customer'
+    : l.length
+      ? 'Give ' + peso(traySum())
+      : 'Give nothing';
   drawTill();
 }
-let lastMood = 0,
-  lastSec = -1,
-  lastFace = 0;
+let lastSec = -1;
 function drawHud() {
-  const m = S.P > 58 ? 0 : S.P > 28 ? 1 : 2,
-    s = Math.max(0, Math.ceil(LEN - S.t));
-  $('#pas i').style.transform = `scaleX(${S.P / 100})`;
-  if (m != lastMood) {
-    $('#pas').dataset.mood = m;
-    if (m > lastMood && S.phase == 'play' && S.cur && !S.reply)
-      say(
-        m == 1
-          ? pick(['Ang tagal naman.', 'Naiinip na po ako.'])
-          : pick(['Bilisan n’yo naman po!', 'Ang haba na ng pila!']),
-      );
-    lastMood = m;
-  }
-  if (S.cur && !S.reply && Math.abs(S.t - lastFace) > 0.2) {
-    lastFace = S.t;
-    mouths();
-  }
+  const s = Math.max(0, Math.ceil(LEN - S.t));
   if (s != lastSec) {
     lastSec = s;
     $('#time').textContent = s;
     $('#time').className = s <= 10 && S.phase == 'play' ? 'low' : '';
-    $('#pas').setAttribute('aria-valuenow', Math.round(S.P));
   }
   $('#kita').textContent = peso(S.kita);
 }
@@ -528,7 +506,7 @@ function sound(k, v) {
     return;
   }
   if (k == 'tap') {
-    if (v == 'k' || v >= 50) rustle();
+    if (v >= 50) rustle();
     else {
       const f = { 1: 4300, 5: 3700, 10: 3200, 20: 2700 }[v];
       tone(f, 0.22, 0.05);
@@ -565,30 +543,17 @@ const buzz = (n) => {
 function open() {
   S = fresh();
   S.phase = 'play';
-  // one of each surprise per round, never two on the same customer
-  const spots = [between(3, 4), between(5, 6), between(7, 8)].sort(() => Math.random() - 0.5);
-  S.plan = {
-    exact: spots[0],
-    coins: between(11, 13),
-    keep: spots[1],
-    carol: pasko ? spots[2] : -1,
-    boss: between(9, 10),
-  };
+  S.boss = between(3, 6);
   for (let i = 0; i < 4; i++) enqueue();
   lastSec = -1;
-  lastMood = 0;
-  lastFace = 0;
-  $('#pas').dataset.mood = 0;
   $('#gain').textContent = '';
   sound('open');
   show();
   serveNext();
 }
 function serveNext() {
-  S.cur = pockets(order(S.line[0], S.n), S.line[0]);
-  $('#hint').textContent =
-    knows || makes(S.cur, S.line[0]) ? 'Your change goes here' : 'Short on coins? Tap Ask';
-  S.since = S.t;
+  S.cur = deal(S.line[0]);
+  $('#hint').textContent = knows || makes(S.cur) ? 'Your change goes here' : 'Short on coins? Tap Ask';
   S.wait = 0;
   guard = performance.now() + 260;
   drawPeople();
@@ -621,17 +586,16 @@ function settle() {
 
 /* asking */
 function askPanel(on, focus = true) {
-  if (on && (S.phase != 'play' || !S.cur || S.reply || S.cur.kind == 'carol')) return;
+  if (on && (S.phase != 'play' || !S.cur || S.reply || S.show)) return;
   const was = !$('#ask').hidden;
   $('#ask').hidden = !on;
   for (const e of document.querySelectorAll('#bills,#coins,#till>.act')) e.inert = on;
   if (focus && was != on) $(on ? '#asks button' : '#askb').focus({ preventScroll: true });
 }
 function ask(x) {
-  if (S.phase != 'play' || !S.cur || S.reply) return;
+  if (S.phase != 'play' || !S.cur || S.reply || S.show) return;
   askPanel(false);
   S.asked++;
-  S.cur.asks = (S.cur.asks || 0) + 1;
   S.reply = { x, at: S.t + 0.55 };
   $('#name').textContent = 'You';
   say(`Meron ka bang ${WORD[x]}?`, 'me');
@@ -647,95 +611,105 @@ function answer() {
   const { x } = S.reply,
     o = S.cur,
     p = S.line[0],
-    many = o.asks > 2,
-    k = o.pocket || (o.pocket = {}),
-    top = o.cash[0];
+    k = o.pocket || (o.pocket = {});
   S.reply = null;
   $('#name').textContent = p.name;
-  let got = null;
-  if (x != 'small') got = fewest(x, k);
-  else for (const b of [20, 50, 100, 200]) if (!got && b >= o.total && b < top) got = fewest(b, k);
-  const cash = got ? paying(o, got) : o.cash,
-    paid = sum(cash);
-  if (paid != o.paid) {
-    const all = [...o.cash, ...got];
-    for (const v of got) k[v]--;
-    for (const v of cash) all.splice(all.indexOf(v), 1);
-    for (const v of all) k[v] = (k[v] || 0) + 1;
+  const to = swap(o, x);
+  if (to && !to.same) {
+    o.first ??= { cash: o.cash, pocket: k };
     S.got++;
     o.asked = true;
-    o.cash = cash;
-    o.paid = paid;
-    o.change = paid - o.total;
-    S.P = clamp(S.P + 7, 0, 100);
+    o.cash = to.cash;
+    o.pocket = to.pocket;
+    o.paid = sum(to.cash);
+    o.change = o.paid - o.total;
+    mouths(4);
     say(
       o.kind == 'boss'
         ? 'Ay, meron pala!'
-        : all.length
+        : to.back.length
           ? 'Ay, meron! Eto na lang po.'
           : pick(['Meron po, eto.', 'Ay, meron!', 'Eto po, sakto.']),
     );
     if (o.kind == 'boss') o.kind = '';
-    sound('tap', got[0]);
+    sound('tap', to.got[0]);
     buzz(12);
     drawOrder();
     $('#paid').classList.remove('pop');
     void $('#paid').offsetWidth;
     return $('#paid').classList.add('pop');
   }
-  S.P -= many ? 8 : 3;
   sound('no');
-  mouths();
   say(
-    many
-      ? 'Ang dami n’yo naman pong tanong.'
-      : got
-        ? 'Ayan na nga po.'
-        : o.kind == 'exact'
-          ? 'Sakto na po ’yan.'
-          : p.kid
-            ? 'Ito lang po bigay ni Mama.'
-            : x == 'small'
-              ? 'Ito lang po talaga.'
-              : pick(['Wala po, eh.', 'Naku, wala po.', 'Ubos na po barya ko.']),
-    many,
+    to
+      ? 'Ayan na nga po.'
+      : p.kid
+        ? 'Ito lang po bigay ni Mama.'
+        : x == 'small'
+          ? 'Ito lang po talaga.'
+          : pick(['Wala po, eh.', 'Naku, wala po.', 'Ubos na po barya ko.']),
   );
 }
+/** a miss: the clock stops while the counter shows what would have earned the most */
+function reveal(over) {
+  const o = S.cur,
+    a = solve(o),
+    gave = S.tray;
+  askPanel(false, false);
+  S.reply = null;
+  S.show = { gave, over };
+  S.tray = (a ? a.give : []).map((v) => ({ id: ++id, v }));
+  if (a) {
+    o.cash = a.cash;
+    o.paid = sum(a.cash);
+  }
+  guard = performance.now() + 400;
+  $('#name').textContent = 'Best answer';
+  say(tell(a), 'me');
+  $('#say').lang = 'en';
+  drawOrder();
+  drawTray();
+}
+function next() {
+  const { gave, over, cash } = S.show;
+  S.show = null;
+  $('#say').lang = 'fil';
+  S.tray = gave;
+  if (over) return finish();
+  if (cash) {
+    S.cur.cash = cash;
+    settle();
+  } else S.tray = [];
+  leave();
+}
 function sorry() {
-  if (S.phase != 'play' || !S.cur || S.reply) return;
-  askPanel(false);
-  S.P -= 10;
+  if (S.phase != 'play' || !S.cur || S.reply || S.show) return;
   S.lost++;
   S.streak = 0;
-  S.tray = [];
-  say('Ay, sige po. Sa susunod na lang.');
   gain('No sale', 1);
   sound('over');
   mouths(-2);
-  leave();
+  reveal();
 }
 
 function give() {
   if (S.phase != 'play' || !S.cur || S.reply || performance.now() < guard) return;
+  if (S.show) return next();
   const o = S.cur,
     g = traySum(),
-    kid = S.line[0].kid,
-    candy = S.tray.some((p) => p.v == 'k'),
     tubo = Math.max(1, Math.round(o.total * 0.2));
-  const sulk = (t, p) => {
-    S.P -= p;
+  const sulk = (t) => {
     S.streak = 0;
     say(t, 1);
     sound('no');
+    mouths(-4);
     buzz([30, 40, 30]);
     const m = $('#mat');
     m.classList.remove('nope');
     void m.offsetWidth;
     m.classList.add('nope');
   };
-  const need = (fewest(o.change, S.till) || { length: pieces(o.change) }).length;
   const done = (t, p) => {
-    S.P = clamp(S.P + 13 + 3 * Math.min(8, need) + (S.t - S.since < 4.5 ? 5 : 0), 0, 100);
     S.served++;
     say(t);
     gain(p);
@@ -745,62 +719,34 @@ function give() {
     settle();
     leave();
   };
-  if (o.kind == 'carol') {
-    if (g) {
-      S.kita -= g;
-      S.P = clamp(S.P + 30, 0, 100);
-      S.served++;
-      say('Ang babait ninyo, thank you!');
-      gain(peso(-g));
-      sound('ok');
-      mouths(7);
-    } else {
-      say('Ang babarat ninyo, thank you!');
-      sound('over');
-      mouths(-5);
-    }
-    settle();
-    return leave();
-  }
-  if (candy && !kid) return sulk('Barya po, hindi kendi.', 7);
-  if (o.kind == 'keep' && g < o.change) {
-    const tip = o.change - g;
-    S.kita += tubo + tip;
-    S.exact++;
-    S.streak++;
-    return done('Sige po, salamat!', `+${peso(tubo + tip)} with tip`);
-  }
-  if (g < o.change) return sulk(`Kulang po ng ${peso(o.change - g)}.`, 9);
+  if (g < o.change) return sulk(`Kulang po ng ${peso(o.change - g)}.`);
   if (g > o.change) {
     const x = g - o.change;
     S.kita += tubo - x;
     S.gave += x;
     S.streak = 0;
     S.served++;
-    S.P = clamp(S.P + 9, 0, 100);
-    say(pick(['Uy, sobra! Salamat!', 'Ang bait n’yo naman!']));
     gain(`${peso(x)} too much`, 1);
     sound('over');
     buzz(40);
     mouths(8);
-    settle();
-    return leave();
+    const cash = o.cash;
+    reveal();
+    S.show.cash = cash;
+    return;
   }
-  // "buo": you asked, and now there is one single piece to hand back, or nothing at all. A round amount is good too.
-  const buo = !o.asked || o.change % 10 ? 0 : S.tray.length < 2 ? 5 : 2,
+  const buo = buoFor(o.asked, o.change, S.tray.length),
     wow = o.change ? 'buo' : 'sakto';
   S.exact++;
   S.streak++;
-  const extra = clamp(S.streak - 2, 0, 5) + (candy ? 1 : 0) + buo;
+  const extra = clamp(S.streak - 2, 0, 5) + buo;
   S.kita += tubo + extra;
   done(
-    candy
-      ? 'Yehey, kendi!'
-      : buo
-        ? `Ayos, ${wow}! Salamat.`
-        : o.kind == 'boss'
-          ? 'Uy, ang galing!'
-          : pick(['Salamat po!', 'Ayos! Salamat.', 'Salamat, suki!']),
+    buo
+      ? `Ayos, ${wow}! Salamat.`
+      : o.kind == 'boss'
+        ? 'Uy, ang galing!'
+        : pick(['Salamat po!', 'Ayos! Salamat.', 'Salamat, suki!']),
     buo
       ? `${wow == 'buo' ? 'Buo' : 'Sakto'}!  +${peso(tubo + extra)}`
       : S.streak > 2
@@ -808,34 +754,32 @@ function give() {
         : `+${peso(tubo + extra)}`,
   );
 }
-function finish(left) {
+function finish() {
   askPanel(false, false);
   S.reply = null;
   S.phase = 'end';
-  S.left = left;
+  S.show = null;
   S.cur = null;
   S.tray = [];
-  if (left) S.P = 0;
-  else S.t = LEN;
+  S.t = LEN;
   S.top = S.kita > best;
   if (S.top) {
     best = S.kita;
-    keep('sukli-best2', best);
+    keep('sukli-best3', best);
   }
   drawHud();
   drawTray();
   sound('end');
-  say(left ? 'Sa kabila na lang tayo!' : 'Ay, sarado na?', left);
-  if (left) mouths(-6);
+  say('Ay, sarado na?');
   setTimeout(() => {
     if (S.phase == 'end') show();
   }, 1100);
 }
 const RANK = [
-  [170, 'Aling Nena level'],
+  [160, 'Aling Nena level'],
   [105, 'Suki ng buong barangay'],
-  [60, 'Mabilis magsukli'],
-  [25, 'Marunong nang magsukli'],
+  [75, 'Mabilis magsukli'],
+  [50, 'Marunong nang magsukli'],
   [-1e9, 'Bantay lang muna'],
 ];
 const HERO =
@@ -863,11 +807,11 @@ function show() {
   $('#panel').inert = p == 'play';
   for (const q of ['#top', '#cust', '#order', '#mat', '#till']) $(q).inert = p != 'play';
   if (p == 'start')
-    b.innerHTML = `<div><h1 lang="fil">Sukli</h1><p class="lead">Give every customer the right change before the line runs out of patience.</p></div>${HERO}<ul class="how"><li>Tap money to lay it out or take it back.</li><li>Your drawer can run out of coins.</li><li>Short? Ask “Meron ka bang ₱50?”</li><li>Kids take candy as ₱1. Grown-ups won’t.</li></ul>`;
+    b.innerHTML = `<div><h1 lang="fil">Sukli</h1><p class="lead">Give every customer the right change before the minute is up.</p></div>${HERO}<ul class="how"><li>Tap money to lay it out or take it back.</li><li>Your drawer can run out of coins.</li><li>Short? Ask “Meron ka bang ₱50?”</li><li>Miss one and you’ll see the best answer.</li></ul>`;
   if (p == 'pause')
     b.innerHTML = '<div><h2>Paused</h2><p class="lead">The line is right where you left it.</p></div>';
   if (p == 'end')
-    b.innerHTML = `<h2>${S.left ? `The line left after ${Math.round(S.t)} seconds` : `<span lang="fil">${RANK.find((r) => S.kita >= r[0])[1]}</span>`}</h2><div><p class="sum">${peso(S.kita)}</p><p class="lead">${S.top ? 'Earned today. Your best so far.' : `Earned today. Your best is ${peso(best)}.`}</p></div><dl><dt>Customers served</dt><dd>${S.served}</dd><dt>Exact change</dt><dd>${S.exact}</dd><dt>Asks that worked</dt><dd>${S.asked ? S.got + ' of ' + S.asked : 0}</dd><dt>Given away by mistake</dt><dd>${peso(S.gave)}</dd></dl>`;
+    b.innerHTML = `<h2><span lang="fil">${RANK.find((r) => S.kita >= r[0])[1]}</span></h2><div><p class="sum">${peso(S.kita)}</p><p class="lead">${S.top ? 'Earned today. Your best so far.' : `Earned today. Your best is ${peso(best)}.`}</p></div><dl><dt>Customers served</dt><dd>${S.served}</dd><dt>Exact change</dt><dd>${S.exact}</dd><dt>Asks that worked</dt><dd>${S.asked ? S.got + ' of ' + S.asked : 0}</dd><dt>Given away by mistake</dt><dd>${peso(S.gave)}</dd></dl>`;
   if (p == 'end') $('#panel').focus({ preventScroll: true });
   $('#start').textContent = {
     start: 'Open the store',
@@ -888,23 +832,28 @@ function tick(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (S.phase == 'play') {
-    S.t += dt;
-    if (S.reply) {
-      if (S.t >= S.reply.at) answer();
-    } else if (S.cur) S.P -= dt * (3 + (4.3 * S.t) / LEN);
-    else if ((S.wait -= dt) <= 0) serveNext();
-    if (S.P <= 0) {
-      S.P = 0;
-      finish(true);
-    } else if (S.t >= LEN) finish(false);
-    else drawHud();
+    if (!S.show) {
+      S.t += dt;
+      if (S.reply) {
+        if (S.t >= S.reply.at) answer();
+      } else if (!S.cur && (S.wait -= dt) <= 0) serveNext();
+    }
+    if (S.t >= LEN && !S.show) {
+      S.t = LEN;
+      if (S.cur) {
+        gain('Time’s up', 1);
+        sound('over');
+        drawHud();
+        reveal(true);
+      } else finish();
+    } else drawHud();
   }
   requestAnimationFrame(tick);
 }
 
 /* controls */
 const key = (v) =>
-  `<button type="button" id="m${v}" data-v="${v}" aria-label="${v == 'k' ? 'Candy, worth ₱1 to kids' : peso(v)}">${pic(v)}${v >= 50 ? '' : v == 'k' ? 'Candy' : peso(v)}<span class="n"></span></button>`;
+  `<button type="button" id="m${v}" data-v="${v}" aria-label="${peso(v)}">${pic(v)}${v >= 50 ? '' : peso(v)}<span class="n"></span></button>`;
 $('#asks').innerHTML = [...ASK, 'small']
   .map(
     (x) =>
@@ -914,10 +863,9 @@ $('#asks').innerHTML = [...ASK, 'small']
 $('#bills').innerHTML = TILL.slice(0, 4).map(key).join('');
 $('#coins').innerHTML = TILL.slice(4).map(key).join('');
 const add = (v) => {
-  if (S.phase != 'play' || !S.cur || S.tray.length > 29) return;
+  if (S.phase != 'play' || !S.cur || S.show || S.tray.length > 29) return;
   if (left(v) < 1) {
-    if (v == 'k') sound('no');
-    else askPanel(true);
+    askPanel(true);
     return;
   }
   S.tray.push({ id: ++id, v });
@@ -927,7 +875,7 @@ const add = (v) => {
 };
 $('#till').addEventListener('click', (e) => {
   const v = e.target.closest('button')?.dataset.v;
-  if (v) add(v == 'k' ? v : +v);
+  if (v) add(+v);
 });
 $('#laid').addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -975,12 +923,12 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (e.key == 'a') return askPanel(true);
-  const v = { 1: 1, 2: 5, 3: 10, 4: 20, 5: 50, 6: 100, 7: 200, 8: 500, 9: 'k' }[e.key];
+  const v = { 1: 1, 2: 5, 3: 10, 4: 20, 5: 50, 6: 100, 7: 200, 8: 500 }[e.key];
   if (v) add(v);
   else if (e.key == 'Enter') {
     e.preventDefault();
     if (!e.repeat) give();
-  } else if (e.key == 'Backspace') {
+  } else if (e.key == 'Backspace' && !S.show) {
     S.tray = [];
     drawTray();
   } else if (e.key == 'Escape') pause();

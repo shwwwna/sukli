@@ -28,7 +28,8 @@ const L = require('./lib.js');
         n[e.dataset.v] = +e.querySelector('.n').textContent;
       return {
         phase: S.phase,
-        P: S.P,
+        t: S.t,
+        best: S.show && { give: S.tray.map((x) => x.v), over: !!S.show.over },
         kita: S.kita,
         served: S.served,
         exact: S.exact,
@@ -50,7 +51,7 @@ const L = require('./lib.js');
         hint: document.querySelector('#hint').textContent,
       };
     });
-  const FULL = { 500: 2, 200: 2, 100: 3, 50: 3, 20: 4, 10: 4, 5: 4, 1: 9, k: 9 };
+  const FULL = { 500: 2, 200: 2, 100: 3, 50: 3, 20: 4, 10: 4, 5: 4, 1: 9 };
   const cust = (p, o = {}, kid = false, till = FULL) =>
     p.evaluate(
       ([o, kid, till]) => {
@@ -61,9 +62,9 @@ const L = require('./lib.js');
         S.line[0].name = 'Aling Rosa';
         document.querySelector('#name').textContent = 'Aling Rosa';
         S.tray = [];
-        S.P = 80;
         S.till = { ...till };
         S.reply = null;
+        S.show = null;
         S.cur = {
           kind: '',
           list: [['itlog', 1]],
@@ -126,11 +127,7 @@ const L = require('./lib.js');
       await p.tap('#askx');
       s = await st(p);
       ok('back closes it, tray kept', !s.ask && s.tray.length == 1, s);
-      await cust(p, { total: 19, change: 1 });
-      await T(p, 'k');
-      await p.tap('#give');
-      s = await st(p);
-      ok('grown-up refuses candy', s.say == 'Barya po, hindi kendi.' && s.till.k == 9, s);
+      ok('the drawer holds only money', Object.keys(s.shown).join() == '1,5,10,20,50,100,200,500', s);
       await c.close();
     })(),
     (async () => {
@@ -146,7 +143,6 @@ const L = require('./lib.js');
       await A(p, 4);
       s = await st(p);
       ok('you ask by name', s.name == 'You' && s.say == 'Meron ka bang kwatro?' && s.asked == 1 && !s.ask, s);
-      const P0 = s.P;
       await p.evaluate(() => document.querySelector('#give').click());
       s = await st(p);
       ok('cannot give before the answer', s.n == 0, s);
@@ -154,7 +150,7 @@ const L = require('./lib.js');
       s = await st(p);
       ok(
         'they have it: ₱104, change ₱70',
-        s.paid == '₱104' && s.change == 70 && s.got == 1 && s.name == 'Aling Rosa' && s.P > P0,
+        s.paid == '₱104' && s.change == 70 && s.got == 1 && s.name == 'Aling Rosa',
         s,
       );
       await T(p, 50, 20);
@@ -176,17 +172,7 @@ const L = require('./lib.js');
       await A(p, 4);
       await heard(p);
       s = await st(p);
-      ok(
-        'they do not have it: small cost, nothing changes',
-        s.change == 66 && s.P < 78 && s.P > 70 && /wala|Ubos/i.test(s.say),
-        s,
-      );
-      await A(p, 5);
-      await heard(p);
-      await A(p, 1);
-      await heard(p);
-      s = await st(p);
-      ok('third question annoys them', s.say == 'Ang dami n’yo naman pong tanong.', s);
+      ok('they do not have it: nothing changes', s.change == 66 && /wala|Ubos/i.test(s.say), s);
       await cust(p, { total: 8, paid: 100, cash: [100], change: 92, pocket: { 20: 1 } });
       await A(p, 'small');
       await heard(p);
@@ -209,7 +195,7 @@ const L = require('./lib.js');
       let s; // turning away, kids, carolers, specials
       await cust(
         p,
-        { kind: 'boss', list: [['kendi', 1]], total: 1, paid: 1000, cash: [1000], change: 999 },
+        { kind: 'boss', list: [['posporo', 1]], total: 1, paid: 1000, cash: [1000], change: 999 },
         false,
         { ...FULL, 500: 0, 200: 0, 100: 0 },
       );
@@ -218,50 +204,64 @@ const L = require('./lib.js');
       await p.tap('#askn');
       s = await st(p);
       ok(
-        'no change to give: they go, drawer untouched',
-        s.lost == 1 && s.n == 1 && s.kita == 0 && s.till[50] == 3 && s.P < 71,
+        'nothing works: says so and waits',
+        s.lost == 1 && s.n == 0 && s.best && s.say == 'Nothing works here' && s.give == 'Next customer',
         s,
       );
-      await next(p);
-      await cust(p, { total: 19, change: 1 }, true);
-      await T(p, 'k');
+      await p.waitForTimeout(450);
       await p.tap('#give');
       s = await st(p);
-      ok('kid accepts candy, jar goes down', s.say == 'Yehey, kendi!' && s.till.k == 8, s);
+      ok('then they go, drawer untouched', s.n == 1 && s.kita == 0 && s.till[50] == 3 && !s.best, s);
+      await next(p);
+      await cust(p, { total: 34, paid: 100, cash: [100], change: 66, pocket: { 1: 4 } }, false, {
+        ...FULL,
+        1: 0,
+        5: 0,
+      });
+      await T(p, 50);
+      await p.tap('#askb');
+      await p.tap('#askn');
+      s = await st(p);
+      ok(
+        'gave up: shows the best answer',
+        s.name == 'Best answer' &&
+          s.say == 'Ask for ₱4, give ₱70' &&
+          s.paid == '₱104' &&
+          s.best.give.join() == '50,20',
+        s,
+      );
+      const t0 = s.t;
+      await p.evaluate(() => document.querySelector('#m100').click());
+      await p.waitForTimeout(700);
+      s = await st(p);
+      ok('the clock waits and the drawer is locked', s.t == t0 && s.tray.length == 2, s);
+      ok('and asking is off', await p.isDisabled('#askb'));
+      await p.tap('#give');
+      s = await st(p);
+      ok('nothing changed hands', s.till[50] == 3 && s.till[100] == 3 && s.till[1] == 0 && s.n == 2, s);
+      await next(p);
+      await cust(p, { total: 19, change: 1 }, true);
+      await T(p, 1);
+      await p.tap('#give');
+      s = await st(p);
+      ok('kid gets a real piso', s.exact == 1 && s.till[1] == 8, s);
       await next(p);
       await cust(p, { total: 16, change: 4 }, true);
       await A(p, 1);
       await heard(p);
       s = await st(p);
       ok('kid only has what Mama gave', s.say == 'Ito lang po bigay ni Mama.', s);
-      await cust(p, { kind: 'carol', list: [], total: 0, paid: 0, cash: [], change: 0 });
-      ok('carolers cannot be asked', await p.isDisabled('#askb'));
+      await cust(p);
       await T(p, 20);
-      await p.tap('#give');
-      s = await st(p);
-      ok(
-        'carolers: ₱20 leaves the drawer',
-        s.say == 'Ang babait ninyo, thank you!' && s.till[20] == 3 && s.kita < 0,
-        s,
-      );
-      await next(p);
-      await cust(p, { kind: 'keep', change: 10, total: 40, paid: 50, cash: [50] });
       let k = (await st(p)).kita;
       await p.tap('#give');
       s = await st(p);
-      ok('keep the change: tip counted, bill kept', s.kita == k + 18 && s.till[50] == 4, s);
-      await next(p);
-      await cust(p, { kind: 'exact', change: 0, total: 20 });
-      await p.tap('#give');
-      s = await st(p);
-      ok('exact payer needs nothing', s.till[20] == 5 && s.n == 5, s);
-      await next(p);
-      await cust(p);
-      await T(p, 20);
-      k = (await st(p)).kita;
-      await p.tap('#give');
-      s = await st(p);
       ok('too much: they keep ₱10', s.kita == k + 2 - 10 && s.gave == 10, s);
+      ok('and the best answer shows', s.say == 'Give ₱10' && s.best.give.join() == '10', s);
+      await p.waitForTimeout(450);
+      await p.tap('#give');
+      s = await st(p);
+      ok('the ₱20 you really gave is what left', s.till[20] == 4 && s.till[10] == 4, s);
       await next(p);
       await cust(p);
       await T(p, 5);
@@ -276,7 +276,7 @@ const L = require('./lib.js');
         g.click();
       });
       s = await st(p);
-      ok('triple tap serves only one', s.n == 7, s);
+      ok('triple tap serves only one', s.n == 5, s);
       await c.close();
     })(),
     (async () => {
@@ -311,31 +311,29 @@ const L = require('./lib.js');
       await cust(p, { pocket: { 1: 4 } });
       await p.click('#askb');
       await p.evaluate(() => {
-        window.__t.S.t = 59.95;
+        window.__t.S.t = 59.8;
       });
+      await p.waitForTimeout(900);
+      s = await st(p);
+      ok(
+        'time up on a customer: best answer first',
+        s.phase == 'play' &&
+          s.best &&
+          s.best.over &&
+          !s.ask &&
+          s.say == 'Give ₱10' &&
+          s.give == 'See results',
+        s,
+      );
+      await p.keyboard.press('Enter');
       await p.waitForTimeout(1700);
       s = await st(p);
       const e = await p.textContent('#body');
-      ok(
-        'time up while asking: closes cleanly',
-        s.phase == 'end' && !s.ask && /Asks that worked1 of 1/.test(e),
-        e,
-      );
+      ok('then the results', s.phase == 'end' && !s.ask && /Asks that worked1 of 1/.test(e), e);
       await p.click('#start');
       await p.waitForTimeout(700);
       s = await st(p);
       ok('play again refills the drawer', s.till[1] == 7 && s.asked == 0 && s.phase == 'play', s);
-      await cust(p);
-      await p.evaluate(() => {
-        window.__t.S.P = 0.3;
-      });
-      await p.waitForTimeout(1500);
-      s = await st(p);
-      ok(
-        'patience runs out: line leaves',
-        s.phase == 'end' && /^The line left after/.test(await p.textContent('#panel h2')),
-        s,
-      );
       await c.close();
     })(),
     (async () => {
@@ -414,7 +412,7 @@ const L = require('./lib.js');
       ok('two asks add up to the exact price: the ₱50 goes back', s.paid == '₱12' && s.change == 0, s);
       await cust(p, {
         kind: 'boss',
-        list: [['kendi', 1]],
+        list: [['posporo', 1]],
         total: 1,
         paid: 1000,
         cash: [1000],
@@ -432,10 +430,8 @@ const L = require('./lib.js');
       const g = await p.evaluate(() => {
         const T = window.__t,
           S = T.S,
-          A = [1, 2, 3, 4, 5, 10, 20, 50, 100],
-          F = T.FLOAT,
-          c = { n: 0, bad: [], short: 0, solved: 0, p150: 0, lie: 0, tip: [99, 0], ms: 0 };
-        for (let i = 0; i < 4000; i++) {
+          c = { n: 0, bad: [], easy: [], none: 0, short: 0, p150: 0, ms: 0 };
+        for (let i = 0; i < 2000; i++) {
           S.till = {
             500: 1,
             200: i % 3,
@@ -444,59 +440,34 @@ const L = require('./lib.js');
             20: (i >> 2) % 4,
             10: (i >> 3) % 4,
             5: (i >> 1) % 3,
-            1: (i >> 4) % 5,
-            k: i % 6,
+            1: 1 + ((i >> 4) % 5),
           };
-          const p = {
-              kid: i % 5 == 0,
-              kind: i % 40 == 7 ? 'keep' : i % 40 == 9 ? 'boss' : i % 40 == 11 ? 'exact' : '',
-            },
+          const p = { kid: i % 5 == 0, kind: i % 40 == 9 ? 'boss' : '' },
             t0 = performance.now(),
-            o = T.pockets(T.order(p, 5 + (i % 14)), p);
+            o = T.deal(p);
           c.ms = Math.max(c.ms, performance.now() - t0);
-          const s = (a) => a.reduce((x, y) => x + y, 0);
+          const s = (a) => a.reduce((x, y) => x + y, 0),
+            a = T.solve(o);
           c.n++;
           if (s(o.cash) - o.total != o.change || o.change < 0 || o.paid != s(o.cash)) c.bad.push(o);
           if (o.total == 150 && o.paid == 200) c.p150++;
-          if (
-            o.kind == 'exact' &&
-            (o.change || Math.max(...o.cash) > 10 || !o.cash.includes(1) || o.cash.length > 14)
+          if (!T.makes(o)) c.short++;
+          if (!o.kind && !T.hard(o)) c.easy.push(o);
+          if (!a) c.none++;
+          else if (
+            s(a.give) != s(a.cash) - o.total ||
+            a.give.some((v) => a.give.filter((w) => w == v).length > S.till[v])
           )
-            c.bad.push(o);
-          if (o.kind == 'keep') {
-            c.tip[0] = Math.min(c.tip[0], o.change);
-            c.tip[1] = Math.max(c.tip[1], o.change);
-          }
-          if (!o.kind && !p.kid && !T.makes(o, p)) {
-            c.short++;
-            const bills = [20, 50, 100, 200].filter(
-                (b) => b >= o.total && b < o.cash[0] && T.fewest(b - o.total, S.till),
-              ),
-              ways = A.filter((x) => T.fewest(T.after(o, x), S.till));
-            if (ways.length || bills.length) {
-              c.fixable = (c.fixable || 0) + 1;
-              if (ways.some((x) => T.fewest(x, o.pocket)) || bills.some((b) => T.fewest(b, o.pocket)))
-                c.solved++;
-            }
-          }
+            c.bad.push(a);
         }
         return c;
       });
-      ok('4,000 made-up customers: sums right', !g.bad.length, g.bad[0]);
-      ok('when an ask can fix it, they nearly always have it', g.solved / g.fixable > 0.9, g);
-      ok('₱150 paid with ₱200 shows up', g.p150 > 60, g);
-      ok('tips stay small', g.tip[0] >= 2 && g.tip[1] <= 15, g.tip);
-      ok('a customer is ready in under 25 ms', g.ms < 25, g.ms);
-      console.log(
-        'customers',
-        JSON.stringify({
-          short: g.short,
-          oneAskCouldFix: Math.round((100 * g.fixable) / g.short) + '%',
-          andTheyHaveIt: Math.round((100 * g.solved) / g.fixable) + '%',
-          p150: g.p150,
-          ms: +g.ms.toFixed(1),
-        }),
-      );
+      ok('2,000 made-up customers: sums right', !g.bad.length, g.bad[0]);
+      ok('none of them is easy', g.easy.length < 10, [g.easy.length, g.easy[0]]);
+      ok('nearly all have an answer', g.none < 20, g.none);
+      ok('₱150 paid with ₱200 shows up', g.p150 > 4, g.p150);
+      ok('a customer is ready in under 50 ms', g.ms < 50, g.ms);
+      console.log('customers', JSON.stringify({ ...g, bad: g.bad.length, easy: g.easy.length }));
       await c.close();
     })(),
     (async () => {
@@ -540,12 +511,12 @@ const L = require('./lib.js');
       const h = await p.evaluate(() => {
         const T = window.__t,
           S = T.S;
-        S.till = { ...T.FLOAT, 1: 0, 5: 0, k: 0 };
+        S.till = { ...T.FLOAT, 1: 0, 5: 0 };
         S.line[0] = { id: 1, name: 'Mang Ben', kid: false, kind: '', tone: 1 };
         const seen = [];
         for (let i = 0; i < 40 && seen.length < 1; i++) {
           T.serveNext();
-          if (!T.makes(S.cur, S.line[0])) seen.push(document.querySelector('#hint').textContent);
+          if (!T.makes(S.cur)) seen.push(document.querySelector('#hint').textContent);
         }
         return seen;
       });

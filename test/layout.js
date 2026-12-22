@@ -79,7 +79,7 @@ const SIZES = [
         S.line[0] = { id: 900, name: 'Aling Cora', kid: false, kind: '', tone: 1 };
         document.querySelector('#name').textContent = 'Aling Cora';
         S.n = 8;
-        S.till = { 500: 1, 200: 0, 100: 3, 50: 2, 20: 12, 10: 2, 5: 3, 1: 0, k: 10 };
+        S.till = { 500: 1, 200: 0, 100: 3, 50: 2, 20: 12, 10: 2, 5: 3, 1: 0 };
         S.cur = {
           kind: '',
           list: [
@@ -96,7 +96,6 @@ const SIZES = [
           say: 'Pabili po.',
         };
         S.t = 12;
-        S.P = 74;
         S.kita = 38;
         T.drawOrder();
         T.drawTray();
@@ -113,6 +112,11 @@ const SIZES = [
       await p.waitForTimeout(250);
       await p.screenshot({ path: L.OUT + t + '-play.png' });
       const d = await check();
+      await p.click('#askb');
+      await p.click('#askn');
+      await p.waitForTimeout(450);
+      await p.screenshot({ path: L.OUT + t + '-best.png' });
+      const m = await check();
       await p.evaluate(() => {
         const S = window.__t.S;
         S.kita = 86;
@@ -134,10 +138,12 @@ const SIZES = [
         q.join('; ') || 'ok',
         '| play',
         d.join('; ') || 'ok',
+        '| best',
+        m.join('; ') || 'ok',
         '| end',
         e.join('; ') || 'ok',
       );
-      if ([a, q, d, e].some((x) => x.length)) failed = 1;
+      if ([a, q, d, m, e].some((x) => x.length)) failed = 1;
       await c.close();
     }),
     // every line anyone says has to fit beside the faces on small phones
@@ -176,7 +182,7 @@ const SIZES = [
             'isang daan',
             'mas maliit',
           ].map((x) => `Meron ka bang ${x}?`),
-          ['Kulang po ng ₱1,000.', 'Ayos, sakto! Salamat.'],
+          ['Kulang po ng ₱1,000.', 'Ayos, sakto! Salamat.', 'Ask for ₱100, then ₱100, give nothing'],
         );
         for (const t of lines) {
           say.textContent = t;

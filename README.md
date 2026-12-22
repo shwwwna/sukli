@@ -1,6 +1,6 @@
 # Sukli
 
-A one-minute browser game. You run a sari-sari store: tap bills and coins to hand back the right change before the line runs out of patience. Your cash drawer is limited, so sometimes you have to ask, "Meron ka bang singkwenta?"
+A one-minute browser game. You run a sari-sari store: tap bills and coins to hand back the right change before the minute is up. Miss a customer and the clock stops to show the best answer. Your cash drawer is limited, so sometimes you have to ask, "Meron ka bang singkwenta?"
 
 Play it at https://sukli.bysnstudio.com
 
@@ -22,7 +22,7 @@ Push to `main`. Cloudflare Workers Builds picks it up and deploys it with `wrang
 | --- | --- |
 | `public/game.js` | The whole game: goods, customers, the drawer, asking, scoring, sound |
 | `public/style.css` | The look, light and dark |
-| `public/*.webp` | Bills, coins and candy, drawn by `art/money.py` |
+| `public/*.webp` | Bills and coins, drawn by `art/money.py` |
 | `art/` | Scripts that draw the money, the icons and the link preview |
 | `test/` | Checks that play the game in a real browser |
 
@@ -33,7 +33,8 @@ All of these are in `public/game.js`:
 - `FLOAT`: what is in the drawer when the store opens
 - `GOODS`: what people buy, and the prices
 - `pockets()`: how often customers have what you ask for
-- `tick()`: how fast patience runs out
+- `hard()`: what counts as too easy to ask
+- `LEN`: how many seconds a round lasts
 - `RANK`: the titles at the end, and what you need to earn for each
 
 Then run `node test/balance.js`. Four simulated players, from first-timer to expert, play 60 rounds each, and it prints how far they got.

@@ -166,23 +166,6 @@ img {
 #mute[aria-pressed='false'] .off {
   display: none;
 }
-#pas {
-  grid-column: 1/-1;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--bar);
-  overflow: hidden;
-}
-#pas i {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
-  background: var(--go);
-  transform-origin: 0 50%;
-}
-#pas[data-mood='2'] i {
-  background: var(--low);
-}
 
 #cust {
   grid-area: cust;
@@ -377,7 +360,7 @@ img {
 }
 #coins {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 #coins button {
   display: grid;
@@ -390,10 +373,6 @@ img {
 #coins img {
   height: var(--ch);
   width: auto;
-}
-#coins [data-v='k'] img {
-  height: calc(var(--ch) * 0.62);
-  margin: calc(var(--ch) * 0.19) 0;
 }
 #till :is(#bills, #coins) button {
   position: relative;
@@ -428,10 +407,6 @@ img {
   bottom: auto;
   right: auto;
   left: calc(50% + var(--ch) * 0.24);
-}
-#coins #mk .n {
-  left: auto;
-  right: 0;
 }
 #line {
   position: relative;

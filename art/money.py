@@ -177,20 +177,10 @@ def note(v):
     r=11; cx=np.clip(r-X,0,None)+np.clip(X-(W-1-r),0,None); cy=np.clip(r-Y,0,None)+np.clip(Y-(H-1-r),0,None); al=np.clip(r-np.hypot(cx,cy)+.5,0,1)*255
     o=Image.fromarray(np.dstack([im,al]).astype('uint8'),'RGBA').resize((660,272),Image.LANCZOS); o.save(f'{OUT}n{v}.webp',quality=84,method=6); return f'n{v}.webp'
 
-# ------------------------------------------------------------------ a wrapped hard candy
-def candy():
-    W,H=1100,700; Y,X=np.mgrid[0:H,0:W].astype(float); cx,cy,r=W/2,H/2,208; x,y=(X-cx)/r,(Y-cy)/r; R=np.hypot(x,y); al=np.zeros((H,W)); rgb=np.zeros((H,W,3))
-    for sgn in(-1,1):                                        # twisted wrapper ends: folds fan out from the knot
-        px=sgn*x-.93; a=np.arctan2(y,px+.02); rad=np.hypot(px,y); lim=1.42+.05*np.sin(a*26)+.03*np.sin(a*11); m=ss(0,.02,px)*(1-ss(lim-.02,lim,rad))*(1-ss(.60,.64,np.abs(a)))
-        f=np.sin(a*23+.6*np.sin(rad*5)); b=.66+.26*f+.10*np.sin(a*51+1); c=ramp(np.clip(b,0,1),[(0,(172,22,58)),(.5,(226,62,98)),(.8,(250,168,186)),(1,(255,244,247))]); o=m*(.93-.10*rad); rgb=rgb*(1-o[...,None])+c*o[...,None]; al=al+o*(1-al)
-    a=np.arctan2(y,x); z=np.sqrt(np.clip(1-R*R*.96,0,1)); st=ss(-.12,.12,np.sin(4*(a+1.35*R))); c=np.array([206,24,62.])*(1-st[...,None])+np.array([252,240,240.])*st[...,None]
-    lam=np.clip(.40*(-x)+.55*(-y)+.74*z,0,1); c=c*(.40+.68*lam)[...,None]; sp=np.exp(-(((x+.36)/.20)**2+((y+.46)/.11)**2)); sp2=.55*np.exp(-(((x-.42)/.11)**2+((y-.52)/.05)**2)); crk=.10*np.sin(26*x+5*np.sin(5*y))*np.exp(-((np.abs(x)-.80)/.17)**2)
-    c=c+(sp+sp2)[...,None]*255*.9+crk[...,None]*255; m=(1-ss(.99,1.005,R))[...,None]; rgb=rgb*(1-m)+c*m; al=al*(1-m[...,0])+m[...,0]
-    Image.fromarray(np.dstack([rgb,al*255]).clip(0,255).astype('uint8'),'RGBA').save(buf:=io.BytesIO(),'PNG'); rest(Image.open(buf).crop((90,100,1010,600)),350,190,.94).save(OUT+'kendi.webp',quality=88,method=6); return 'kendi.webp'
-def job(a): return {'c':coin,'n':note}[a[0]](a[1]) if a[0]!='k' else candy()
+def job(a): return {'c':coin,'n':note}[a[0]](a[1])
 if __name__=='__main__':
-    todo=[('c',1),('c',5),('c',10),('c',20),('n',50),('n',100),('n',200),('n',500),('n',1000),('k',0)]
-    if len(sys.argv)>1: todo=[t for t in todo if t[0]+(str(t[1]) if t[1] else '') in sys.argv[1:]]
+    todo=[('c',1),('c',5),('c',10),('c',20),('n',50),('n',100),('n',200),('n',500),('n',1000)]
+    if len(sys.argv)>1: todo=[t for t in todo if t[0]+str(t[1]) in sys.argv[1:]]
     fetch_fonts()
     with ProcessPoolExecutor(4) as ex:
         for r in ex.map(job,todo): print(r,os.path.getsize(OUT+r)//1024,'KB')

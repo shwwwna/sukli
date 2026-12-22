@@ -42,7 +42,7 @@ const PLAY = ([think, tap, err, clever, rounds]) => {
     bad = [],
     ASK = [1, 2, 3, 4, 5, 10, 20, 50, 100],
     DEN = [500, 200, 100, 50, 20, 10, 5, 1];
-  const worth = (o) => o.reduce((s, v) => s + (v == 'k' ? 1 : v), 0);
+  const worth = (o) => o.reduce((s, v) => s + v, 0);
   for (let r = 0; r < rounds; r++) {
     q('#start').click();
     let plan = null,
@@ -60,12 +60,20 @@ const PLAY = ([think, tap, err, clever, rounds]) => {
     while (T.S.phase == 'play' && steps++ < 9000) {
       const S = T.S;
       for (const v in S.till) if (S.till[v] < 0) bad.push('drawer below zero ' + v);
+      if (S.show) {
+        c.miss = (c.miss || 0) + 1;
+        q('#give').click();
+        if (!S.show) plan = null;
+        else c.miss--;
+        window.__step(33);
+        continue;
+      }
       if (S.cur && !S.reply && S.cur !== cur) {
         cur = S.cur;
         const o = cur;
         const tot = +q('#total').textContent.replace(/[₱,]/g, ''),
           paid = +q('#paid').textContent.replace(/[₱,]/g, '');
-        if (o.kind != 'carol' && (tot + o.change != paid || paid != worth(o.cash) || o.change < 0))
+        if (tot + o.change != paid || paid != worth(o.cash) || o.change < 0)
           bad.push('sums ' + JSON.stringify(o));
         if (!o.kind || o.kind == 'boss') {
           c.all++;
@@ -84,7 +92,7 @@ const PLAY = ([think, tap, err, clever, rounds]) => {
           }
         }
         plan = {
-          at: S.t + think * (o.kind == 'boss' ? 1.5 : o.kind ? 0.7 : 1) * (0.75 + Math.random() * 0.5),
+          at: S.t + think * (o.kind ? 1.5 : 1) * (0.75 + Math.random() * 0.5),
           q: null,
           tried: [],
         };
@@ -101,21 +109,14 @@ const PLAY = ([think, tap, err, clever, rounds]) => {
             sum = worth(S.tray.map((p) => p.v));
           if (o.asked && o.change % 10 == 0 && o.change) c.buo++;
           q('#give').click();
-          if (T.S.cur === before) {
+          if (T.S.show) plan = null;
+          else if (T.S.cur === before) {
             plan.q = null;
             q('#clr').click();
             plan.at = S.t + 1.2;
           } else plan = null;
         } else {
           // decide
-          if (o.kind == 'carol') {
-            plan.q = st[5] ? [5] : st[1] ? [1] : st[10] ? [10] : [];
-            continue;
-          }
-          if (o.kind == 'keep') {
-            plan.q = [];
-            continue;
-          }
           const direct = T.fewest(o.change, st),
             best = ASK.filter((x) => !plan.tried.includes(x))
               .map((x) => [x, T.fewest(T.after(o, x), st)])
@@ -163,13 +164,6 @@ const PLAY = ([think, tap, err, clever, rounds]) => {
             plan.at = S.t + tap;
             continue;
           }
-          if (!direct && kid) {
-            const k = [1, 2, 3, 4].find((k) => k <= st.k && k <= o.change && T.fewest(o.change - k, st));
-            if (k) {
-              plan.q = [...T.fewest(o.change - k, st), ...Array(k).fill('k')];
-              continue;
-            }
-          }
           if (best && plan.tried.length < 2) {
             go(best[0]);
             continue;
@@ -199,7 +193,7 @@ const PLAY = ([think, tap, err, clever, rounds]) => {
       window.__step(33);
     }
     const S = T.S;
-    out.push({ left: S.left, t: S.t, kita: S.kita, served: S.served, c, end: S.till });
+    out.push({ kita: S.kita, served: S.served, c, end: S.till });
     for (let i = 0; i < 45; i++) window.__step(33);
     if (!q('#panel h2') || q('#panel').inert) bad.push('no result screen');
   }
@@ -226,17 +220,13 @@ const PLAY = ([think, tap, err, clever, rounds]) => {
     sum = (o, k) => o.reduce((s, x) => s + (x.c[k] || 0), 0);
   for (const [n, { out, bad }] of res) {
     const k = out.map((o) => o.kita),
-      won = out.filter((o) => !o.left).length,
-      quit = out.filter((o) => o.left).map((o) => o.t),
       R = out.length;
     console.log(
       n.padEnd(8),
-      `full minute ${Math.round((100 * won) / R)}%`,
-      quit.length ? `leaves ~${Math.round(med(quit))}s` : '',
-      `| served ${med(out.map((o) => o.served))}`,
+      `served ${med(out.map((o) => o.served))}`,
       `| earned ${pct(k, 0.2)} ${pct(k, 0.5)} ${pct(k, 0.8)} max ${Math.max(...k)}`,
       `| cannot make change ${Math.round((100 * sum(out, 'need')) / sum(out, 'all'))}%`,
-      `| per round: asks ${(sum(out, 'ask') / R).toFixed(1)}, worked ${Math.round((100 * sum(out, 'hit')) / Math.max(1, sum(out, 'ask')))}%, buo ${(sum(out, 'buo') / R).toFixed(1)}, overpaid ${(sum(out, 'over') / R).toFixed(1)}, turned away ${(sum(out, 'sorry') / R).toFixed(1)}`,
+      `| per round: asks ${(sum(out, 'ask') / R).toFixed(1)}, worked ${Math.round((100 * sum(out, 'hit')) / Math.max(1, sum(out, 'ask')))}%, buo ${(sum(out, 'buo') / R).toFixed(1)}, overpaid ${(sum(out, 'over') / R).toFixed(1)}, turned away ${(sum(out, 'sorry') / R).toFixed(1)}, best answer shown ${(sum(out, 'miss') / R).toFixed(1)}`,
       `| short, grown-up, first ask worked ${Math.round((100 * sum(out, 'h1')) / Math.max(1, sum(out, 'f1')))}%`,
       `| no question could fix ${Math.round((100 * sum(out, 'dead')) / Math.max(1, sum(out, 'adult')))}%`,
       '| worked by amount ' +
