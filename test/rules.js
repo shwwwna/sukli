@@ -577,7 +577,15 @@ const L = require('./lib.js');
       const [c, p] = await open();
       await p.addInitScript(() => {
         navigator.canShare = () => !window.noShare;
+        window.copied = [];
+        Object.defineProperty(navigator, 'clipboard', {
+          value: {
+            writeText: (t) =>
+              window.noCopy ? new Promise(() => {}) : (window.copied.push(t), Promise.resolve()),
+          },
+        });
         navigator.share = async (d) => {
+          window.first = window.copied.length;
           window.shared = d;
         };
       });
@@ -628,7 +636,18 @@ const L = require('./lib.js');
         return [files.length, files[0].type, b.width, b.height, Object.keys(rest).length];
       });
       ok('Share story hands over one picture and nothing else', f.join() == '1,image/jpeg,1080,1920,0', f);
+      const link = await p.evaluate(() => [window.first, window.copied[0]]);
+      ok('the link is copied before the menu opens', link.join() == '1,https://sukli.bysnstudio.com', link);
+      ok('and the player is told', /^Link copied/.test(await p.textContent('#tip')));
       await p.evaluate(() => {
+        window.noCopy = true;
+        window.shared = null;
+      });
+      await p.tap('#story');
+      await p.waitForFunction(() => window.shared);
+      ok('a stuck copy does not stop the share', /^Add sukli/.test(await p.textContent('#tip')));
+      await p.evaluate(() => {
+        window.noCopy = false;
         window.noShare = true;
       });
       await p.tap('#story');

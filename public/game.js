@@ -928,7 +928,7 @@ function show(view) {
   if (p == 'pause')
     b.innerHTML = '<div><h2>Paused</h2><p class="lead">The line is right where you left it.</p></div>';
   if (p == 'end')
-    b.innerHTML = `<h2><span lang="fil">${title()}</span></h2><div><p class="sum">${peso(S.kita)}</p><p class="lead">${S.daily ? `Daily round ${S.daily}. New customers tomorrow.` : S.free ? 'Earned with no timer.' : S.top ? 'Earned today. Your best so far.' : `Earned today. Your best is ${peso(best)}.`}</p></div><dl><dt>Customers served</dt><dd>${S.served}</dd><dt>Exact change</dt><dd>${S.exact}</dd><dt>Asks that worked</dt><dd>${S.asked ? S.got + ' of ' + S.asked : 0}</dd><dt>Given away by mistake</dt><dd>${peso(S.gave)}</dd></dl>`;
+    b.innerHTML = `<h2><span lang="fil">${title()}</span></h2><div><p class="sum">${peso(S.kita)}</p><p class="lead">${S.daily ? `Daily round ${S.daily}. New customers tomorrow.` : S.free ? 'Earned with no timer.' : S.top ? 'Earned today. Your best so far.' : `Earned today. Your best is ${peso(best)}.`}</p></div><dl><dt>Customers served</dt><dd>${S.served}</dd><dt>Exact change</dt><dd>${S.exact}</dd><dt>Asks that worked</dt><dd>${S.asked ? S.got + ' of ' + S.asked : 0}</dd><dt>Given away by mistake</dt><dd>${peso(S.gave)}</dd></dl><p id="tip" role="status">Sharing copies the link for a link sticker.</p>`;
   if (view == 'miss')
     b.innerHTML = `<h2>What you missed</h2><ol id="misses" tabindex="0">${S.misses.map((m) => `<li><p>${m.result}</p><p>${m.name} owed ${peso(m.total)} and paid ${peso(m.paid)}</p><p>${m.best}</p><p>${m.math}. ${m.reason}</p></li>`).join('')}</ol>`;
   if (view == 'pic')
@@ -1093,6 +1093,21 @@ async function shareStory() {
     return note('Can’t share here');
   }
   if (S != round || S.phase != 'end') return;
+  // copied before the share menu opens, since it can't be once the menu has taken over. A slow copy must not use up the tap.
+  const copied = await Promise.race([
+    Promise.resolve()
+      .then(() => navigator.clipboard.writeText('https://sukli.bysnstudio.com'))
+      .then(
+        () => true,
+        () => false,
+      ),
+    new Promise((ok) => setTimeout(ok, 300, false)),
+  ]);
+  if (S != round || S.phase != 'end') return;
+  if ($('#tip'))
+    $('#tip').textContent = copied
+      ? 'Link copied. Paste it in a link sticker.'
+      : 'Add sukli.bysnstudio.com as a link sticker.';
   const phone = matchMedia('(pointer:coarse)').matches;
   if (phone && navigator.canShare?.({ files: [file] }))
     try {
@@ -1105,6 +1120,7 @@ async function shareStory() {
   setTimeout(() => URL.revokeObjectURL(url), 6e4);
   if (phone) {
     show('pic');
+    if (copied) $('#body .lead').textContent += ' The link is copied for a link sticker.';
     $('#card').src = url;
     return;
   }

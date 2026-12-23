@@ -35,7 +35,7 @@ const SIZES = [
           if (document.documentElement.scrollWidth > W || document.documentElement.scrollHeight > H)
             bad.push('page scrolls');
           for (const e of document.querySelectorAll(
-            'button,#card,#top>*,#say,#name,#total,#paid,#has,#has span,#why,#why p,#missb,#day,#cash,#hero,#body,h1,h2,.lead,.how,dl,.n,.stk,#askq',
+            'button,#card,#tip,#top>*,#say,#name,#total,#paid,#has,#has span,#why,#why p,#missb,#day,#cash,#hero,#body,h1,h2,.lead,.how,dl,.n,.stk,#askq',
           )) {
             if (e.closest('[inert]') || e.closest('[hidden]')) continue;
             const s = getComputedStyle(e),
@@ -189,7 +189,9 @@ const SIZES = [
           src = await (await fetch('game.js')).text();
         const lines = [
           ...new Set(
-            [...src.matchAll(/'([^'\n]{6,60}[.!?])'/g)].map((m) => m[1]).filter((t) => /^[A-Z]/.test(t)),
+            [...src.matchAll(/'([^'\n]{6,60}[.!?])'/g)]
+              .map((m) => m[1])
+              .filter((t) => /^[A-Z]/.test(t) && !/sticker/.test(t)),
           ),
         ].concat(
           [

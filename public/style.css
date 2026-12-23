@@ -677,6 +677,10 @@ img {
   user-select: auto;
   -webkit-touch-callout: default;
 }
+#tip {
+  color: var(--mute);
+  font-size: 15px;
+}
 #more,
 #main {
   display: flex;
@@ -835,6 +839,9 @@ dd {
   }
   #body {
     gap: 6px 5vw;
+  }
+  #body.end {
+    gap: 8px 5vw;
   }
   .lead {
     font-size: 17px;

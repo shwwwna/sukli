@@ -8,7 +8,7 @@ The daily round gives everyone the same customers, new at midnight in the Philip
 
 No timer mode has the same customers and scoring without the clock. It runs until you close the store, and doesn't count toward your best.
 
-Every round ends with a picture made for Instagram stories. On a phone, Share story opens the share menu, where you pick Instagram. In browsers without that menu the picture is shown to save by hand, and on a computer it downloads.
+Every round ends with a picture made for Instagram stories. On a phone, Share story opens the share menu, where you pick Instagram. It also copies the game's link, to paste into a link sticker, because the address in the picture can't be tapped. In browsers without that menu the picture is shown to save by hand, and on a computer it downloads.
 
 ## Run it on your computer
 
