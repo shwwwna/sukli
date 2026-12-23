@@ -33,6 +33,7 @@
     <main id="app">
       <header id="top">
         <div id="time" role="timer" aria-label="Seconds left">60</div>
+        <button id="stop" type="button" hidden>Close</button>
         <div id="gain" aria-hidden="true"></div>
         <div id="kita" aria-label="Earned so far">₱0</div>
         <button id="mute" type="button" aria-pressed="false" aria-label="Mute sound">
@@ -111,8 +112,12 @@
         <div id="more">
           <button id="missb" class="go alt" type="button" hidden></button>
           <button id="day" class="go alt" type="button"></button>
+          <button id="free" class="go alt" type="button"></button>
         </div>
-        <button id="start" class="go" type="button">Open the store</button>
+        <div id="main">
+          <button id="story" class="go" type="button" hidden>Share story</button>
+          <button id="start" class="go" type="button">Open the store</button>
+        </div>
       </section>
     </main>
   </body>

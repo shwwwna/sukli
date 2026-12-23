@@ -573,6 +573,82 @@ const L = require('./lib.js');
       await c.close();
     })(),
     (async () => {
+      // no timer, and the story picture
+      const [c, p] = await open();
+      await p.addInitScript(() => {
+        navigator.canShare = () => !window.noShare;
+        navigator.share = async (d) => {
+          window.shared = d;
+        };
+      });
+      await p.reload();
+      await p.tap('#free');
+      await next(p);
+      await p.evaluate(() => {
+        window.__t.S.t = 500;
+      });
+      await p.waitForTimeout(200);
+      let s = await st(p);
+      ok('no timer: the round goes on past a minute', s.phase == 'play' && !s.best, s);
+      ok('the clock is hidden', !(await p.isVisible('#time')) && (await p.isVisible('#stop')));
+      const stuck = await p.evaluate(() => {
+        const T = window.__t,
+          S = T.S;
+        let bad = 0;
+        for (let i = 0; i < 400; i++) {
+          const a = T.solve(S.cur);
+          if (a) {
+            S.till = T.drawer(a.cash);
+            for (const v of a.give) S.till[v]--;
+          } else bad++;
+          S.n++;
+          T.serveNext();
+        }
+        return bad;
+      });
+      ok('no timer: 400 customers in, there is always an answer', stuck == 0, stuck);
+      // close it while a miss is on show
+      await cust(p);
+      await p.click('#askb');
+      await p.click('#askn');
+      await p.tap('#stop');
+      ok('Close asks first', (await p.textContent('#free')) == 'Close the store');
+      await p.waitForTimeout(600);
+      await p.evaluate(() => {
+        window.__t.S.kita = 9999;
+      });
+      await p.tap('#free');
+      ok('then shows the results', /Earned with no timer/.test(await p.textContent('#body')));
+      ok('it leaves your best alone', !(await p.evaluate(() => localStorage.getItem('sukli-best3'))));
+      await p.tap('#story');
+      await p.waitForFunction(() => window.shared);
+      const f = await p.evaluate(async () => {
+        const { files, ...rest } = window.shared,
+          b = await createImageBitmap(files[0]);
+        return [files.length, files[0].type, b.width, b.height, Object.keys(rest).length];
+      });
+      ok('Share story hands over one picture and nothing else', f.join() == '1,image/jpeg,1080,1920,0', f);
+      await p.evaluate(() => {
+        window.noShare = true;
+      });
+      await p.tap('#story');
+      await p.waitForFunction(() => document.querySelector('#card')?.naturalWidth == 1080);
+      ok('with no share menu, the picture is shown to save', await p.isVisible('#card'));
+      await p.tap('#missb');
+      ok('and back to the results', /Earned with no timer/.test(await p.textContent('#body')));
+      await p.tap('#start');
+      await next(p);
+      s = await p.evaluate(() => [window.__t.S.free, document.querySelector('#why').hidden]);
+      ok('play again stays on no timer, with a clear counter', s[0] && s[1], s);
+      await p.tap('#stop');
+      await p.waitForTimeout(600);
+      await p.tap('#free');
+      await p.tap('#day');
+      await next(p);
+      ok('the regular round has its clock back', await p.isVisible('#time'));
+      await c.close();
+    })(),
+    (async () => {
       // the daily round
       const [c, p] = await open({
         permissions: ['clipboard-read', 'clipboard-write'],

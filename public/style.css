@@ -122,6 +122,16 @@ img {
 #time.low {
   color: var(--low);
 }
+#stop {
+  height: 40px;
+  padding: 0 10px;
+  margin-left: -10px;
+  font-weight: 600;
+}
+#time[hidden],
+#stop[hidden] {
+  display: none;
+}
 #gain {
   text-align: right;
   font-weight: 600;
@@ -651,13 +661,35 @@ img {
   font-size: 19px;
   font-weight: 650;
 }
-#more {
+#body.pic {
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: stretch;
+  overflow: hidden;
+}
+/* has to take a long press, unlike the rest of the pictures */
+#card {
+  height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  justify-self: center;
+  pointer-events: auto;
+  -webkit-user-select: auto;
+  user-select: auto;
+  -webkit-touch-callout: default;
+}
+#more,
+#main {
   display: flex;
-  gap: 10px;
+  gap: 8px;
 }
 #more .go {
+  flex: 1 1 auto;
+  width: auto;
+  white-space: nowrap;
+  font-size: clamp(15px, 4.4vw, 17px);
+}
+#main .go {
   flex: 1;
-  font-size: 17px;
 }
 .sum {
   font-size: clamp(64px, 21vw, 104px);
@@ -746,10 +778,9 @@ dd {
   }
   #app {
     max-width: 1180px;
-    grid-template: 'top top' auto 'cust till' auto 'order till' minmax(0, 1fr) 'mat till' auto/minmax(
-        0,
-        1fr
-      ) minmax(0, 1fr);
+    grid-template:
+      'top top' auto 'cust till' auto 'order till' minmax(0, 1fr) 'mat till' auto/minmax(0, 1fr)
+      minmax(0, 1fr);
   }
   #till {
     margin-top: 10px;
@@ -781,7 +812,7 @@ dd {
   .go {
     justify-self: start;
   }
-  #body.miss > * {
+  #body:is(.miss, .pic) > * {
     grid-column: 1/-1;
   }
   #panel {
@@ -791,7 +822,7 @@ dd {
   #body {
     grid-column: 1/-1;
   }
-  #start {
+  #main {
     grid-area: 2/1;
   }
   #more {

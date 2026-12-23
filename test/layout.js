@@ -35,7 +35,7 @@ const SIZES = [
           if (document.documentElement.scrollWidth > W || document.documentElement.scrollHeight > H)
             bad.push('page scrolls');
           for (const e of document.querySelectorAll(
-            'button,#top>*,#say,#name,#total,#paid,#has,#has span,#why,#why p,#missb,#day,#cash,#hero,#body,h1,h2,.lead,.how,dl,.n,.stk,#askq',
+            'button,#card,#top>*,#say,#name,#total,#paid,#has,#has span,#why,#why p,#missb,#day,#cash,#hero,#body,h1,h2,.lead,.how,dl,.n,.stk,#askq',
           )) {
             if (e.closest('[inert]') || e.closest('[hidden]')) continue;
             const s = getComputedStyle(e),
@@ -129,6 +129,23 @@ const SIZES = [
       await p.waitForTimeout(150);
       await p.screenshot({ path: L.OUT + t + '-misses.png' });
       const f = await check();
+      await p.click('#missb');
+      await p.evaluate(() => (navigator.canShare = () => false));
+      const file = w < 900 ? null : p.waitForEvent('download');
+      await p.click('#story');
+      if (file) await (await file).saveAs(L.OUT + 'story.jpg');
+      else await p.waitForFunction(() => document.querySelector('#card')?.naturalWidth);
+      await p.screenshot({ path: L.OUT + t + '-story.png' });
+      const g = await check();
+      await p.reload();
+      await p.click('#free');
+      await p.waitForTimeout(700);
+      const n = await check();
+      await p.screenshot({ path: L.OUT + t + '-free.png' });
+      await p.click('#stop');
+      await p.waitForTimeout(600);
+      const u = await check();
+      await p.screenshot({ path: L.OUT + t + '-close.png' });
       console.log(
         t,
         '| start',
@@ -143,8 +160,12 @@ const SIZES = [
         e.join('; ') || 'ok',
         '| misses',
         f.join('; ') || 'ok',
+        '| story',
+        g.join('; ') || 'ok',
+        '| no timer',
+        [...n, ...u].join('; ') || 'ok',
       );
-      if ([a, q, d, m, e, f].some((x) => x.length)) failed = 1;
+      if ([a, q, d, m, e, f, g, n, u].some((x) => x.length)) failed = 1;
       await c.close();
     }),
     // every line anyone says has to fit beside the faces on small phones

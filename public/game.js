@@ -95,9 +95,11 @@ const fresh = () => ({
   show: null,
   misses: [],
   daily: 0,
+  free: false, // no timer: customers keep coming until you close the store
   queue: [],
   marks: '',
   top: false,
+  card: null, // the story picture, once the round is over
 });
 let S = fresh(),
   best = 0,
@@ -599,10 +601,13 @@ const buzz = (n) => {
 };
 
 /* play */
-function open(day = 0) {
+function open(day = 0, free = false) {
   S = fresh();
   S.phase = 'play';
   S.daily = day;
+  S.free = free;
+  $('#time').hidden = free;
+  $('#stop').hidden = !free;
   if (day) plan(day);
   else S.boss = between(3, 6);
   for (let i = 0; i < 4; i++) enqueue();
@@ -612,7 +617,7 @@ function open(day = 0) {
   show();
   serveNext();
 }
-/** In the daily round your own drawer may leave no answer. Then they also have what it takes, or pay the same total another way. */
+/** In the daily round, or a long one with no timer, your own drawer may leave no answer. Then they also have what it takes, or pay the same total another way. */
 function unstick(o) {
   const stuck = () => !makes(o) && !solve(o);
   if (stuck()) rescue(o);
@@ -629,7 +634,7 @@ function unstick(o) {
 }
 function serveNext() {
   S.cur = S.queue[S.n]?.o || deal(S.line[0]);
-  if (S.daily) unstick(S.cur);
+  if (S.daily || S.free) unstick(S.cur);
   $('#hint').textContent = knows || makes(S.cur) ? 'Your change goes here' : 'Short on coins? Tap Ask';
   S.wait = 0;
   guard = performance.now() + 260;
@@ -865,11 +870,13 @@ function finish() {
   S.cur = null;
   S.tray = [];
   S.t = LEN;
+  $('#why').hidden = true;
+  $('#say').lang = 'fil';
   if (S.daily) {
     today = { day: S.daily, kita: S.kita, marks: S.marks };
     keep('sukli-day', JSON.stringify(today));
   }
-  S.top = S.kita > best;
+  S.top = !S.free && S.kita > best;
   if (S.top) {
     best = S.kita;
     keep('sukli-best3', best);
@@ -877,6 +884,7 @@ function finish() {
   drawHud();
   drawTray();
   sound('end');
+  if (S.free) return show(); // closed from the pause screen, which already covers the counter
   say('Ay, sarado na?');
   setTimeout(() => {
     if (S.phase == 'end') show();
@@ -889,6 +897,7 @@ const RANK = [
   [50, 'Marunong nang magsukli'],
   [-1e9, 'Bantay lang muna'],
 ];
+const title = () => (S.free ? 'Sarado na!' : RANK.find((r) => S.kita >= r[0])[1]);
 const HERO =
   '<div id="hero" aria-hidden="true">' +
   [1000, 500, 200, 100, 50]
@@ -906,10 +915,11 @@ const HERO =
     )
     .join('') +
   '</div>';
-function show(review) {
+/** view: 'miss' lists the misses and 'pic' shows the story picture, both over the results */
+function show(view) {
   const p = S.phase,
     b = $('#body');
-  b.className = review ? 'miss' : p;
+  b.className = view || p;
   $('#app').classList.toggle('play', p == 'play');
   $('#panel').inert = p == 'play';
   for (const q of ['#top', '#cust', '#order', '#mat', '#till']) $(q).inert = p != 'play';
@@ -918,22 +928,33 @@ function show(review) {
   if (p == 'pause')
     b.innerHTML = '<div><h2>Paused</h2><p class="lead">The line is right where you left it.</p></div>';
   if (p == 'end')
-    b.innerHTML = `<h2><span lang="fil">${RANK.find((r) => S.kita >= r[0])[1]}</span></h2><div><p class="sum">${peso(S.kita)}</p><p class="lead">${S.daily ? `Daily round ${S.daily}. New customers tomorrow.` : S.top ? 'Earned today. Your best so far.' : `Earned today. Your best is ${peso(best)}.`}</p></div><dl><dt>Customers served</dt><dd>${S.served}</dd><dt>Exact change</dt><dd>${S.exact}</dd><dt>Asks that worked</dt><dd>${S.asked ? S.got + ' of ' + S.asked : 0}</dd><dt>Given away by mistake</dt><dd>${peso(S.gave)}</dd></dl>`;
-  if (review)
+    b.innerHTML = `<h2><span lang="fil">${title()}</span></h2><div><p class="sum">${peso(S.kita)}</p><p class="lead">${S.daily ? `Daily round ${S.daily}. New customers tomorrow.` : S.free ? 'Earned with no timer.' : S.top ? 'Earned today. Your best so far.' : `Earned today. Your best is ${peso(best)}.`}</p></div><dl><dt>Customers served</dt><dd>${S.served}</dd><dt>Exact change</dt><dd>${S.exact}</dd><dt>Asks that worked</dt><dd>${S.asked ? S.got + ' of ' + S.asked : 0}</dd><dt>Given away by mistake</dt><dd>${peso(S.gave)}</dd></dl>`;
+  if (view == 'miss')
     b.innerHTML = `<h2>What you missed</h2><ol id="misses" tabindex="0">${S.misses.map((m) => `<li><p>${m.result}</p><p>${m.name} owed ${peso(m.total)} and paid ${peso(m.paid)}</p><p>${m.best}</p><p>${m.math}. ${m.reason}</p></li>`).join('')}</ol>`;
-  $('#missb').hidden = p != 'end' || !S.misses.length;
-  $('#missb').textContent = review ? 'Results' : `Your misses (${S.misses.length})`;
+  if (view == 'pic')
+    b.innerHTML =
+      '<p class="lead">Press and hold the picture to save it, then add it to your story.</p><img id="card" alt="Your result as a story picture">';
+  $('#missb').hidden = p != 'end' || (!view && !S.misses.length);
+  $('#missb').textContent = view ? 'Results' : `Your misses (${S.misses.length})`;
   const played = today?.day == dayNo();
   $('#day').hidden = p != 'end' && p != 'start';
   $('#day').textContent =
-    p == 'end' && S.daily
+    p == 'end' && (S.daily || S.free)
       ? 'Regular round'
       : played
         ? 'Share daily'
         : p == 'start'
           ? 'Play the daily round'
           : 'Daily round';
-  if (p == 'end') $('#panel').focus({ preventScroll: true });
+  $('#free').hidden = p == 'pause' ? !S.free : p == 'end' && S.free;
+  $('#free').textContent = p == 'pause' ? 'Close the store' : 'No timer';
+  $('#story').hidden = p != 'end';
+  $('#start').classList.toggle('alt', p == 'end');
+  if (p == 'end') {
+    $('#panel').focus({ preventScroll: true });
+    // drawn ahead of the tap: phones only open the share menu right after one
+    if (!S.card) (S.card = story()).catch(() => {});
+  }
   $('#start').textContent = {
     start: 'Open the store',
     pause: 'Continue',
@@ -964,6 +985,136 @@ async function share(b) {
   }, 1600);
 }
 
+/* the story picture: 1080 by 1920, with nothing in the top 250 or bottom 340, where Instagram puts its own buttons */
+async function story() {
+  const { kita, marks, daily, free, served } = S,
+    head = title(),
+    font = (w, px) => `${w} ${px}px "Hanken Grotesk", system-ui, sans-serif`,
+    load = async (v) => {
+      const i = new Image();
+      i.src = src(v);
+      await i.decode();
+      return i;
+    };
+  const [imgs] = await Promise.all([
+    Promise.all([1000, 500, 200, 100, 50, 20, 10, 5, 1].map(load)),
+    document.fonts.load(font(650, 100), 'Sukli ₱'),
+  ]);
+  const c = document.createElement('canvas'),
+    g = c.getContext('2d');
+  c.width = 1080;
+  c.height = 1920;
+  g.fillStyle = '#0f5c46';
+  g.fillRect(0, 0, 1080, 1920);
+  g.textAlign = 'center';
+  const text = (t, y, w, px, color = '#fff', tight = 0) => {
+    g.fillStyle = color;
+    g.letterSpacing = tight * px + 'px';
+    do g.font = font(w, px);
+    while (g.measureText(t).width > 920 && (px -= 4) > 20);
+    g.fillText(t, 540, y);
+  };
+  text('Sukli', 345, 650, 130, '#fff', -0.045);
+  text(
+    daily
+      ? `Daily round ${daily}`
+      : free
+        ? `No timer, ${served} customer${served == 1 ? '' : 's'}`
+        : 'One-minute round',
+    405,
+    450,
+    42,
+    '#cfe5dc',
+  );
+  // the fan of money from the start screen
+  g.shadowColor = '#00000059';
+  g.shadowBlur = 24;
+  g.shadowOffsetY = 8;
+  imgs.slice(0, 5).forEach((i, n) => {
+    const w = 540,
+      h = w / 2.4264;
+    g.save();
+    g.translate(235, 850 + h * 0.35);
+    g.rotate(((-22 + n * 9.5) * Math.PI) / 180);
+    g.drawImage(i, 0, -h * 1.35, w, h);
+    g.restore();
+  });
+  [
+    [580, 660, 190],
+    [705, 720, 170],
+    [805, 630, 152],
+    [655, 795, 136],
+  ].forEach(([x, y, w], n) => g.drawImage(imgs[n + 5], x, y, w, w));
+  g.shadowColor = 'transparent';
+  text(peso(kita), 1190, 650, 250, '#fff', -0.045);
+  text(head, 1275, 600, 60);
+  // one square a customer, as big as fits
+  const n = [...marks].length,
+    room = [860, 150];
+  let size = 64;
+  while (n && Math.floor(room[0] / size) * Math.floor(room[1] / size) < n) size--;
+  const cols = Math.floor(room[0] / size),
+    rows = Math.ceil(n / cols),
+    top = 1315 + (room[1] - rows * size) / 2;
+  [...marks].forEach((m, i) => {
+    const r = (i / cols) | 0,
+      wide = Math.min(cols, n - r * cols);
+    g.fillStyle = { '🟩': '#6fd3a6', '🟨': '#f3c84b', '⬜': '#ffffff59' }[m];
+    g.beginPath();
+    g.roundRect(
+      540 - (wide * size) / 2 + (i % cols) * size + size * 0.07,
+      top + r * size,
+      size * 0.86,
+      size * 0.86,
+      size * 0.18,
+    );
+    g.fill();
+  });
+  text('Kaya mo ba ’to?', 1522, 600, 46);
+  text('sukli.bysnstudio.com', 1570, 600, 40, '#f3c84b');
+  const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.92));
+  if (!blob) throw Error('no picture');
+  return new File([blob], 'sukli-story.jpg', { type: 'image/jpeg' });
+}
+/** Browsers can't open Instagram's story editor themselves. The phone's share menu can, when it is given a picture and nothing else.
+ *  Without that menu, as in Instagram's own browser, the picture is shown to be saved. Computers download it. */
+async function shareStory() {
+  const b = $('#story'),
+    note = (t) => {
+      b.textContent = t;
+      setTimeout(() => (b.textContent = 'Share story'), 1600);
+    },
+    round = S;
+  let file;
+  try {
+    file = await S.card;
+  } catch {
+    S.card = null;
+    return note('Can’t share here');
+  }
+  if (S != round || S.phase != 'end') return;
+  const phone = matchMedia('(pointer:coarse)').matches;
+  if (phone && navigator.canShare?.({ files: [file] }))
+    try {
+      return await navigator.share({ files: [file] });
+    } catch (e) {
+      if (e.name == 'AbortError') return;
+    }
+  if (S != round || S.phase != 'end') return;
+  const url = URL.createObjectURL(file);
+  setTimeout(() => URL.revokeObjectURL(url), 6e4);
+  if (phone) {
+    show('pic');
+    $('#card').src = url;
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  a.click();
+  note('Picture saved');
+}
+
 let last = 0;
 function tick(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
@@ -975,7 +1126,7 @@ function tick(now) {
         if (S.t >= S.reply.at) answer();
       } else if (!S.cur && (S.wait -= dt) <= 0) serveNext();
     }
-    if (S.t >= LEN && !S.show) {
+    if (!S.free && S.t >= LEN && !S.show) {
       S.t = LEN;
       if (S.cur) {
         gain('Time’s up', 1);
@@ -1036,17 +1187,20 @@ $('#asks').addEventListener('click', (e) => {
   const x = e.target.closest('button')?.dataset.x;
   if (x) ask(x == 'small' ? x : +x);
 });
-$('#missb').addEventListener('click', () => show($('#body').className != 'miss'));
+$('#missb').addEventListener('click', () => show($('#body').className == 'end' && 'miss'));
+$('#stop').addEventListener('click', pause);
+$('#story').addEventListener('click', shareStory);
+$('#free').addEventListener('click', () => (S.phase == 'pause' ? finish() : open(0, true)));
 $('#start').addEventListener('click', () => {
   if (S.phase == 'pause') {
     S.phase = 'play';
     sound('open');
     show();
   } else if (S.phase == 'end' && S.daily) share($('#start'));
-  else open();
+  else open(0, S.free);
 });
 $('#day').addEventListener('click', () => {
-  if (S.phase == 'end' && S.daily) open();
+  if (S.phase == 'end' && (S.daily || S.free)) open();
   else if (today?.day == dayNo()) share($('#day'));
   else open(dayNo());
 });
