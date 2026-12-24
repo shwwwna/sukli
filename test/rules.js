@@ -92,7 +92,15 @@ const L = require('./lib.js');
       await p.tap('#askb');
       await p.tap(`#asks [data-x="${x}"]`);
     },
-    heard = (p) => p.waitForFunction(() => !window.__t.S.reply, null, { timeout: 2000 });
+    heard = (p) => p.waitForFunction(() => !window.__t.S.reply, null, { timeout: 2000 }),
+    onward = async (p) => {
+      await p.waitForTimeout(450);
+      await p.tap('#give');
+    },
+    G = async (p) => {
+      await p.tap('#give');
+      await onward(p);
+    };
   let s;
   await Promise.all([
     (async () => {
@@ -109,6 +117,13 @@ const L = require('./lib.js');
       ok('and returns when taken back', s.shown[5] == 4, s);
       await T(p, 5, 5);
       await p.tap('#give');
+      s = await st(p);
+      ok(
+        'exact change: the best answer shows too, and the clock waits',
+        s.name == 'Correct. Best answer' && s.best && s.say == 'Give ₱10' && s.served == 1 && s.n == 0,
+        s,
+      );
+      await onward(p);
       s = await st(p);
       ok(
         'after a sale: change out, ₱20 in',
@@ -153,9 +168,9 @@ const L = require('./lib.js');
         s,
       );
       await T(p, 50, 20);
-      await p.tap('#give');
+      await G(p);
       s = await st(p);
-      ok('buo: ₱7 profit plus ₱2', s.say == 'Ayos, buo! Salamat.' && s.kita == 9, s);
+      ok('buo: ₱7 profit plus ₱2', s.kita == 9, s);
       ok('their coins are now yours', s.till[1] == 4 && s.till[100] == 4 && s.till[50] == 2, s);
       await next(p);
       await cust(p, { total: 52, paid: 100, cash: [100], change: 48, pocket: { 1: 2 } });
@@ -163,7 +178,7 @@ const L = require('./lib.js');
       await A(p, 2);
       await heard(p);
       await T(p, 50);
-      await p.tap('#give');
+      await G(p);
       s = await st(p);
       ok('one single bill: bonus ₱5', s.kita == k + 10 + 5, s);
       await next(p);
@@ -194,7 +209,7 @@ const L = require('./lib.js');
       await cust(p, { total: 94, paid: 105, cash: [100, 5], change: 11 }, false, { ...NONE, 5: 1, 1: 1 });
       await T(p, 5, 5, 1);
       let n0 = (await st(p)).exact;
-      await p.tap('#give');
+      await G(p);
       s = await st(p);
       ok(
         'their own coin can be part of their change',
@@ -285,7 +300,7 @@ const L = require('./lib.js');
       await next(p);
       await cust(p, { total: 19, change: 1 }, true);
       await T(p, 1);
-      await p.tap('#give');
+      await G(p);
       s = await st(p);
       ok('kid gets a real piso', s.exact == 1 && s.till[1] == 8, s);
       await next(p);
@@ -319,7 +334,8 @@ const L = require('./lib.js');
         g.click();
       });
       s = await st(p);
-      ok('triple tap serves only one', s.n == 5, s);
+      ok('triple tap serves only one', s.served == 3 && s.n == 4 && s.best, s);
+      await onward(p);
       await c.close();
     })(),
     (async () => {
@@ -341,6 +357,8 @@ const L = require('./lib.js');
       await p.keyboard.press('Enter');
       s = await st(p);
       ok('keyboard: gives ₱70', s.served == 1 && s.exact == 1, s);
+      await p.waitForTimeout(450);
+      await p.keyboard.press('Enter');
       await next(p);
       await p.keyboard.press('a');
       await p.keyboard.press('Escape');
@@ -404,15 +422,14 @@ const L = require('./lib.js');
       s = await st(p);
       ok('₱150 paid with ₱200: +₱50 makes the change ₱100', s.paid == '₱250' && s.change == 100, s);
       await T(p, 100);
-      await p.tap('#give');
+      await G(p);
       s = await st(p);
       ok(
         'one ₱100 bill: ₱30 profit plus ₱5, their ₱50 and ₱200 are in the drawer',
         s.kita == 35 &&
           s.till[50] == 1 &&
           s.till[200] == 3 &&
-          s.till[100] == 2 &&
-          s.say == 'Ayos, buo! Salamat.',
+          s.till[100] == 2,
         s,
       );
       await next(p);
@@ -430,7 +447,7 @@ const L = require('./lib.js');
       s = await st(p);
       ok('no ₱100 on them: says so', s.paid == '₱50', s);
       await T(p, 5, 1);
-      await p.tap('#give');
+      await G(p);
       s = await st(p);
       ok('the ₱200 went back to them, the ₱50 is yours', s.till[200] == 2 && s.till[50] == 4, s);
       await next(p);
@@ -444,9 +461,9 @@ const L = require('./lib.js');
         s.paid == '₱20' && s.change == 0 && s.give == 'Give nothing',
         s,
       );
-      await p.tap('#give');
+      await G(p);
       s = await st(p);
-      ok('sakto: bonus ₱5', s.kita == k + 4 + 5 + 1 && s.say == 'Ayos, sakto! Salamat.', [s, k]);
+      ok('sakto: bonus ₱5', s.kita == k + 4 + 5 + 1, [s, k]);
       await next(p);
       await cust(p, { total: 44, paid: 100, cash: [100], change: 56, pocket: { 100: 1 } });
       await A(p, 100);
@@ -705,6 +722,8 @@ const L = require('./lib.js');
       ok('it plays today', d[0] == d[1], d);
       await cust(p);
       await p.keyboard.press('3');
+      await p.keyboard.press('Enter');
+      await p.waitForTimeout(450);
       await p.keyboard.press('Enter');
       await next(p);
       await cust(p);

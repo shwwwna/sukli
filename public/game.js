@@ -1,7 +1,7 @@
 // Sukli: one minute behind the counter of a sari-sari store.
 //
 // S holds the whole round. S.cur is the customer at the counter, S.line the people waiting,
-// S.till the drawer, S.tray the change laid out so far and S.show the best answer after a miss. Money is a number (500 to 1).
+// S.till the drawer, S.tray the change laid out so far and S.show the best answer after each customer. Money is a number (500 to 1).
 
 // Everything about a customer is drawn with rnd, so the daily round can swap in a seeded one.
 let rnd = Math.random;
@@ -740,22 +740,23 @@ function answer() {
           : pick(['Wala po, eh.', 'Naku, wala po.', 'Ubos na po barya ko.']),
   );
 }
-/** a miss: the clock stops while the counter shows what would have earned the most */
+/** the clock stops while the counter shows what would have earned the most. result names a miss, and is empty for exact change. */
 function reveal(over, result) {
   const o = S.cur,
     a = solve(o),
     gave = S.tray,
     [math, reason] = why(o, a),
     first = o.first || o;
-  S.misses.push({
-    name: S.line[0].name,
-    total: o.total,
-    paid: sum(first.cash),
-    result,
-    best: tell(a),
-    math,
-    reason,
-  });
+  if (result)
+    S.misses.push({
+      name: S.line[0].name,
+      total: o.total,
+      paid: sum(first.cash),
+      result,
+      best: tell(a),
+      math,
+      reason,
+    });
   $('#why').innerHTML = `<p>${math}</p><p>${reason}</p>`;
   $('#why').hidden = false;
   askPanel(false, false);
@@ -768,7 +769,7 @@ function reveal(over, result) {
     o.pocket = a.pocket;
   }
   guard = performance.now() + 400;
-  $('#name').textContent = 'Best answer';
+  $('#name').textContent = result ? 'Best answer' : 'Correct. Best answer';
   say(tell(a), 'me');
   $('#say').lang = 'en';
   drawOrder();
@@ -815,17 +816,6 @@ function give() {
     void m.offsetWidth;
     m.classList.add('nope');
   };
-  const done = (t, p) => {
-    S.served++;
-    S.marks += '🟩';
-    say(t);
-    gain(p);
-    sound('ok');
-    buzz(15);
-    mouths(7);
-    settle();
-    leave();
-  };
   if (g < o.change) return sulk(`Kulang po ng ${peso(o.change - g)}.`);
   if (g > o.change) {
     const x = g - o.change;
@@ -844,23 +834,25 @@ function give() {
     return;
   }
   const buo = buoFor(o.asked, o.change, S.tray.length),
-    wow = o.change ? 'buo' : 'sakto';
+    cash = o.cash;
   S.exact++;
   S.streak++;
   const extra = clamp(S.streak - 2, 0, 5) + buo;
   S.kita += tubo + extra;
-  done(
+  S.served++;
+  S.marks += '🟩';
+  gain(
     buo
-      ? `Ayos, ${wow}! Salamat.`
-      : o.kind == 'boss'
-        ? 'Uy, ang galing!'
-        : pick(['Salamat po!', 'Ayos! Salamat.', 'Salamat, suki!']),
-    buo
-      ? `${wow == 'buo' ? 'Buo' : 'Sakto'}!  +${peso(tubo + extra)}`
+      ? `${o.change ? 'Buo' : 'Sakto'}!  +${peso(tubo + extra)}`
       : S.streak > 2
         ? `${S.streak} in a row  +${peso(tubo + extra)}`
         : `+${peso(tubo + extra)}`,
   );
+  sound('ok');
+  buzz(15);
+  mouths(7);
+  reveal(false);
+  S.show.cash = cash;
 }
 function finish() {
   askPanel(false, false);

@@ -74,10 +74,12 @@ const PLAY = ([think, tap, err, clever, rounds, daily]) => {
       const S = T.S;
       for (const v in S.till) if (S.till[v] < 0) bad.push('drawer below zero ' + v);
       if (S.show) {
-        c.miss = (c.miss || 0) + 1;
+        const missed = !q('#name').textContent.startsWith('Correct');
         q('#give').click();
-        if (!S.show) plan = null;
-        else c.miss--;
+        if (!S.show) {
+          plan = null;
+          if (missed) c.miss = (c.miss || 0) + 1;
+        }
         window.__step(33);
         continue;
       }
