@@ -949,6 +949,7 @@ function show(view) {
   $('#free').hidden = p == 'pause' ? !S.free : p == 'end' && S.free;
   $('#free').textContent = p == 'pause' ? 'Close the store' : 'No timer';
   $('#story').hidden = p != 'end';
+  $('#by').hidden = view || p == 'pause';
   $('#start').classList.toggle('alt', p == 'end');
   if (p == 'end') {
     $('#panel').focus({ preventScroll: true });

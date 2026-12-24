@@ -35,7 +35,7 @@ const SIZES = [
           if (document.documentElement.scrollWidth > W || document.documentElement.scrollHeight > H)
             bad.push('page scrolls');
           for (const e of document.querySelectorAll(
-            'button,#card,#tip,#top>*,#say,#name,#total,#paid,#has,#has span,#why,#why p,#missb,#day,#cash,#hero,#body,h1,h2,.lead,.how,dl,.n,.stk,#askq',
+            'button,#by,#card,#tip,#top>*,#say,#name,#total,#paid,#has,#has span,#why,#why p,#missb,#day,#cash,#hero,#body,h1,h2,.lead,.how,dl,.n,.stk,#askq',
           )) {
             if (e.closest('[inert]') || e.closest('[hidden]')) continue;
             const s = getComputedStyle(e),
@@ -47,7 +47,7 @@ const SIZES = [
             if (e.className == 'n' && (r.right > W - 8 || r.left < 8))
               bad.push('count at the edge ' + Math.round(r.right));
             if (e.dataset.x && r.height > 150) bad.push('ask button too tall ' + Math.round(r.height));
-            if (e.tagName == 'BUTTON' && !e.closest('#laid') && (r.width < 44 || r.height < 40))
+            if (['BUTTON', 'A'].includes(e.tagName) && !e.closest('#laid') && (r.width < 44 || r.height < 40))
               bad.push('small target ' + n + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
             if (
               (e.scrollWidth > e.clientWidth + 1 && !['gain'].includes(e.id) && !e.querySelector('.n')) ||

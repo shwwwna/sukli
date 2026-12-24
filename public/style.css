@@ -616,7 +616,7 @@ img {
 }
 #hero {
   position: relative;
-  height: clamp(150px, 34vh, 330px);
+  height: clamp(150px, 33vh, 330px);
   max-width: 480px;
   width: 100%;
   justify-self: center;
@@ -695,6 +695,26 @@ img {
 #main .go {
   flex: 1;
 }
+/* fills the space under the buttons, so it is easy to tap without taking room from the menu */
+#by {
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  min-height: 44px;
+  margin: -10px 0 calc(6px - clamp(14px, 3vh, 28px));
+  padding: 0 8px;
+  color: var(--mute);
+  font-size: 15px;
+  text-decoration: none;
+}
+#by[hidden] {
+  display: none;
+}
+#by span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .sum {
   font-size: clamp(64px, 21vw, 104px);
   line-height: 1;
@@ -731,15 +751,15 @@ dd {
     height: 17px;
   }
   #hero {
-    height: 172px;
-    margin: 8px 0 14px;
+    height: 146px;
+    margin: 6px 0 10px;
   }
   #askq {
     font-size: 18px;
   }
   #hero .bill {
-    width: 59%;
-    bottom: 19%;
+    width: 50%;
+    bottom: 21%;
   }
   #top {
     padding-top: 2px;
@@ -762,6 +782,9 @@ dd {
   }
   #body {
     gap: 8px;
+  }
+  #body.end {
+    gap: 20px;
   }
   .lead {
     font-size: 17px;
@@ -832,8 +855,17 @@ dd {
   #more {
     grid-area: 2/2;
   }
+  #by {
+    grid-area: 3/1 / auto/-1;
+  }
 }
 @media (orientation: landscape) and (max-height: 440px) {
+  #panel {
+    row-gap: 10px;
+  }
+  #hero {
+    margin-bottom: 20px;
+  }
   #body h1 {
     font-size: 52px;
   }
