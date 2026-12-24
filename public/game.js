@@ -1,7 +1,7 @@
 // Sukli: one minute behind the counter of a sari-sari store.
 //
 // S holds the whole round. S.cur is the customer at the counter, S.line the people waiting,
-// S.till the drawer, S.tray the change laid out so far and S.show the best answer after each customer. Money is a number (500 to 1).
+// S.till the drawer, S.tray the change laid out so far and S.show the best answer when yours wasn't it. Money is a number (500 to 1).
 
 // Everything about a customer is drawn with rnd, so the daily round can swap in a seeded one.
 let rnd = Math.random;
@@ -240,6 +240,13 @@ function solve(o) {
   };
   look({ cash: o.cash, total: o.total, pocket: o.pocket || {}, ...o.first }, []);
   return top;
+}
+/** is it better than what you did? It earns more, or as much with fewer questions or pieces and no more of either */
+function beats(a, pay, asks, pieces) {
+  if (!a || a.pay != pay) return !!a && a.pay > pay;
+  const q = a.asks.length,
+    n = a.give.length;
+  return q <= asks && n <= pieces && (q < asks || n < pieces);
 }
 const tell = (a) =>
   a
@@ -699,6 +706,7 @@ function answer() {
   if (to && !to.same) {
     o.first ??= { cash: o.cash, pocket: k };
     S.got++;
+    o.asks = (o.asks || 0) + 1;
     o.asked = true;
     o.cash = to.cash;
     o.pocket = to.pocket;
@@ -740,7 +748,7 @@ function answer() {
           : pick(['Wala po, eh.', 'Naku, wala po.', 'Ubos na po barya ko.']),
   );
 }
-/** the clock stops while the counter shows what would have earned the most. result names a miss, and is empty for exact change. */
+/** the clock stops while the counter shows what would have earned the most. result names a miss, and is empty for exact change that could have been better. */
 function reveal(over, result) {
   const o = S.cur,
     a = solve(o),
@@ -834,6 +842,8 @@ function give() {
     return;
   }
   const buo = buoFor(o.asked, o.change, S.tray.length),
+    wow = o.change ? 'buo' : 'sakto',
+    better = beats(solve(o), buo, o.asks || 0, S.tray.length),
     cash = o.cash;
   S.exact++;
   S.streak++;
@@ -843,7 +853,7 @@ function give() {
   S.marks += '🟩';
   gain(
     buo
-      ? `${o.change ? 'Buo' : 'Sakto'}!  +${peso(tubo + extra)}`
+      ? `${wow == 'buo' ? 'Buo' : 'Sakto'}!  +${peso(tubo + extra)}`
       : S.streak > 2
         ? `${S.streak} in a row  +${peso(tubo + extra)}`
         : `+${peso(tubo + extra)}`,
@@ -851,8 +861,20 @@ function give() {
   sound('ok');
   buzz(15);
   mouths(7);
-  reveal(false);
-  S.show.cash = cash;
+  if (better) {
+    reveal(false);
+    S.show.cash = cash;
+    return;
+  }
+  say(
+    buo
+      ? `Ayos, ${wow}! Salamat.`
+      : o.kind == 'boss'
+        ? 'Uy, ang galing!'
+        : pick(['Salamat po!', 'Ayos! Salamat.', 'Salamat, suki!']),
+  );
+  settle();
+  leave();
 }
 function finish() {
   askPanel(false, false);

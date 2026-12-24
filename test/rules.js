@@ -99,7 +99,7 @@ const L = require('./lib.js');
     },
     G = async (p) => {
       await p.tap('#give');
-      await onward(p);
+      if (await p.evaluate(() => !!window.__t.S.show)) await onward(p);
     };
   let s;
   await Promise.all([
@@ -119,7 +119,7 @@ const L = require('./lib.js');
       await p.tap('#give');
       s = await st(p);
       ok(
-        'exact change: the best answer shows too, and the clock waits',
+        'exact change with a better way: it shows, and the clock waits',
         s.name == 'Correct. Best answer' && s.best && s.say == 'Give ₱10' && s.served == 1 && s.n == 0,
         s,
       );
@@ -168,9 +168,13 @@ const L = require('./lib.js');
         s,
       );
       await T(p, 50, 20);
-      await G(p);
+      await p.tap('#give');
       s = await st(p);
-      ok('buo: ₱7 profit plus ₱2', s.kita == 9, s);
+      ok(
+        'buo: ₱7 profit plus ₱2, and no pause for the best answer',
+        s.say == 'Ayos, buo! Salamat.' && s.kita == 9 && !s.best && s.n == 1,
+        s,
+      );
       ok('their coins are now yours', s.till[1] == 4 && s.till[100] == 4 && s.till[50] == 2, s);
       await next(p);
       await cust(p, { total: 52, paid: 100, cash: [100], change: 48, pocket: { 1: 2 } });
@@ -356,9 +360,7 @@ const L = require('./lib.js');
       await p.keyboard.press('4');
       await p.keyboard.press('Enter');
       s = await st(p);
-      ok('keyboard: gives ₱70', s.served == 1 && s.exact == 1, s);
-      await p.waitForTimeout(450);
-      await p.keyboard.press('Enter');
+      ok('keyboard: gives ₱70', s.served == 1 && s.exact == 1 && !s.best, s);
       await next(p);
       await p.keyboard.press('a');
       await p.keyboard.press('Escape');
@@ -722,8 +724,6 @@ const L = require('./lib.js');
       ok('it plays today', d[0] == d[1], d);
       await cust(p);
       await p.keyboard.press('3');
-      await p.keyboard.press('Enter');
-      await p.waitForTimeout(450);
       await p.keyboard.press('Enter');
       await next(p);
       await cust(p);

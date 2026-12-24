@@ -1,6 +1,6 @@
 # Sukli
 
-A one-minute browser game. You run a sari-sari store: tap bills and coins to hand back the right change before the minute is up. You can see what else each customer has, so you know what to ask for. After every customer the clock stops to show the best answer and why. Your misses are listed again at the end. What customers pay goes into your drawer right away, but it is limited, so sometimes you have to ask, "Meron ka bang singkwenta?"
+A one-minute browser game. You run a sari-sari store: tap bills and coins to hand back the right change before the minute is up. You can see what else each customer has, so you know what to ask for. Miss one, or give exact change when there was a better way, and the clock stops to show the best answer and why. Your misses are listed again at the end. What customers pay goes into your drawer right away, but it is limited, so sometimes you have to ask, "Meron ka bang singkwenta?"
 
 Play it at https://sukli.bysnstudio.com
 
